@@ -416,6 +416,17 @@ ACT.statP = d => { U.sp = d.v; if (d.v === 'custom' && !U.sr) U.sr = { s: mRange
 ACT.statMon = d => { U.sp = d.m === ym(TODAY()) ? 'month' : 'mon'; U.month = d.m; render(); };
 ACT.catOpen = d => { U.open = { ...U.open, [d.k]: !U.open[d.k] }; render(); };
 ACT.showHidden = () => { U.showHidden = !U.showHidden; render(); };
+// 홈에 보일 계좌 고르기 (고른 순서대로 보임)
+function homePickSheet() {
+  const sel = S.settings.home || [];
+  const item = a => { const on = sel.includes(a.id), k = sel.indexOf(a.id); return `<button class="ai${on ? ' on' : ''}"${at('homeTog', { id: a.id })}><span class="d" style="${colorStyle(a)}">${esc([...a.name][0])}</span><span class="n">${esc(a.name)}<small>${TYPES[a.type].l}</small></span><span class="ck">${on ? `<b class="ord">${k + 1}</b>` : ''}</span></button>`; };
+  let h = '';
+  for (const ty of TORD) { const xs = accts().filter(a => a.type === ty); if (xs.length) h += `<div class="grp">${TYPES[ty].l}</div>` + xs.map(item).join(''); }
+  openSheet(`${bh('홈에 보일 계좌', sel.length ? `${sel.length}개 · 누른 순서대로 보여요` : '아무것도 안 고르면 자동 (최근 거래 많은 3개 · 투자 3개)', `<button class="btn"${at('homeAuto')}>자동으로</button><button class="btn pri"${at('close')}>완료</button>`)}<div class="alist">${h}</div>`);
+}
+ACT.homePick = () => homePickSheet();
+ACT.homeTog = d => { const sel = (S.settings.home || []).slice(), i = sel.indexOf(d.id); if (i >= 0) sel.splice(i, 1); else sel.push(d.id); commit(() => { S.settings = { ...S.settings, home: sel, u: now() }; }, { silent: true }); render(); homePickSheet(); };
+ACT.homeAuto = () => { commit(() => { S.settings = { ...S.settings, home: [], u: now() }; }, { silent: true }); render(); homePickSheet(); };
 ACT.curShow = () => { U.curShow = U.curShow === 'krw' ? 'fx' : 'krw'; render(); };
 ACT.recapClose = d => { U.recapSeen = d.m; render(); };
 ACT.recapMore = () => { U.tab = 'stats'; U.sp = 'prev'; render(); goTop(); };

@@ -351,6 +351,12 @@ async function run() {
       ok(Math.abs(cb.dietz(100, 110, [], '2026-10-01', '2026-10-31') - .1) < 1e-9, 'dietz without flows = simple return');
       A.tab({ v: 'assets' }); const last = cb.invSeries(cb.S.accounts.find(a => a.id === 'a7')).slice(-1)[0]; ok(last.dz0 < 0 && $('#body').textContent.includes(`${(last.dz0 * 100).toFixed(2)}%`), 'assets list shows the to-date brokerage-style return');
       A.detail({ v: 'a7' }); ok(/-9\.3%/.test($('#body').textContent) && /증권사 방식/.test($('#body').textContent), 'detail: October row shows -9.3% like the brokerage'); A.back({}); }
+    // 홈에 보일 계좌 고르기
+    { cb.load(demoState(cb)); A.tab({ v: 'home' }); const auto = $$('#body .acs .ac').length; ok(auto >= 3, 'home: automatic account groups');
+      A.homePick({}); ok($('#sheet-root .alist') && /자동/.test($('#sheet-root').textContent), 'home pick sheet');
+      A.homeTog({ id: 'a2' }); A.homeTog({ id: 'a6' }); ok(cb.S.settings.home.join() === 'a2,a6', 'picked in order');
+      A.close({}); A.tab({ v: 'home' }); const names = $$('#body .acs .ac .m1').map(e => e.textContent.trim()); ok(names.length === 2 && names[0].startsWith('생활비통장') && names[1].startsWith('ISA'), 'home shows only picked accounts');
+      A.homePick({}); A.homeAuto({}); ok(!cb.S.settings.home.length, 'back to automatic'); A.close({}); }
     // 처음 사용자
     { cb.load(blankState()); A.tab({ v: 'home' }); ok(/계좌가 없어요/.test($('#body').textContent) && !err(), 'empty state'); }
 

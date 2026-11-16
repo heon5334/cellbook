@@ -112,10 +112,11 @@ function budgetCard() {
 function homeAccts() {
   const T = TODAY(), from = addD(T, -60), cnt = {};
   for (const t of S.tx) if (t.date >= from && t.date <= T) { cnt[t.acct] = (cnt[t.acct] || 0) + 1; if (t.to) cnt[t.to] = (cnt[t.to] || 0) + 1; }
-  const cash = accts().filter(a => ['bank', 'card', 'prepaid'].includes(a.type)).sort((a, b) => (cnt[b.id] || 0) - (cnt[a.id] || 0)).slice(0, 3);
-  const inv = accts().filter(a => a.type === 'invest').sort((a, b) => valueAt(b, T) - valueAt(a, T)).slice(0, 3);
-  const card = (l, xs) => xs.length ? `<div class="card acs"><div class="ct">${l}<button class="r lnk"${at('tab', { v: 'assets' })}>전체</button></div>${xs.map(acctLine).join('')}</div>` : '';
-  return card('입출금', cash) + card('투자', inv);
+  const pick = (S.settings.home || []).map(id => A(id)).filter(a => a && !a.hidden); // 직접 고른 계좌 (없으면 자동)
+  const cash = pick.length ? pick.filter(a => a.type !== 'invest' && a.type !== 'foreign') : accts().filter(a => ['bank', 'card', 'prepaid'].includes(a.type)).sort((a, b) => (cnt[b.id] || 0) - (cnt[a.id] || 0)).slice(0, 3);
+  const inv = pick.length ? pick.filter(a => a.type === 'invest' || a.type === 'foreign') : accts().filter(a => a.type === 'invest').sort((a, b) => valueAt(b, T) - valueAt(a, T)).slice(0, 3);
+  const card = (l, xs) => xs.length ? `<div class="card acs"><div class="ct">${l}<span class="r"><button class="lnk"${at('homePick')}>${pick.length ? '고른 계좌' : '자동 · 고르기'}</button><button class="lnk"${at('tab', { v: 'assets' })}>전체</button></span></div>${xs.map(acctLine).join('')}</div>` : '';
+  return card('입출금', cash) + card('투자', inv) + (!cash.length && !inv.length ? `<div class="card empty sm"><b>홈에 보일 계좌가 없어요</b><button class="btn pri big mt"${at('homePick')}>계좌 고르기</button></div>` : '');
 }
 function vHome() {
   const T = TODAY();

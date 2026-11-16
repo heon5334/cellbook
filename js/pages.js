@@ -89,6 +89,7 @@ function vSet() {
       ${srow('pie', '카테고리 · 카테고리 예산', 'openSet', { v: 'cat' }, `${S.cats.length}개`)}
       ${srow('sub', '정기 결제 · 이체', 'openSet', { v: 'rec' }, `${S.rec.length}건`)}
       ${srow('bell', '기록 알림', 'remindSet', {}, REM_L(S.settings.remind), '한동안 기록이 없으면 홈에서 알려 줘요')}
+      ${srow('home', '홈에 보일 계좌', 'homePick', {}, (S.settings.home || []).length ? `${S.settings.home.length}개` : '자동')}
       ${S.accounts.some(a => a.type === 'prepaid') ? stog('coin', '캐시백 자동 사용', 'setCbAuto', !!S.settings.cbAuto, '충전식 결제 때 캐시백부터 쓰기') : ''}</div>
     <div class="sec">데이터</div><div class="card tight">
       ${Sync.status === 'off' ? '' : srow('cloud', '동기화', 'syncMenu', {}, esc(Sync.label ? Sync.label() : ''))}

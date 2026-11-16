@@ -106,6 +106,7 @@ function normalize(s) {
   o.tx = o.tx.map(cleanTx); // 날짜가 이상한 기록도 지우지 않음 (백업 불러오기에서만 걸러 냄)
   o.rec = o.rec.map(r => { const x = { ...r, amt: Math.abs(num(r.amt)), day: Math.round(num(r.day)) }; if (x.cur) x.cur = String(x.cur).toUpperCase(); if (!x.cur || !CUR_OK(x.cur)) { delete x.cur; delete x.famt; } else x.famt = Math.abs(+x.famt || 0); return x; });
   o.settings = { ...b.settings, ...(o.settings || {}) };
+  o.settings.home = Array.isArray(o.settings.home) ? o.settings.home.filter(id => typeof id === 'string') : []; // 홈에 보일 계좌 (빈 목록 = 자동)
   if (!isDate((s.settings || {}).invStart)) o.settings.invStart = mRange(ym(isDate(o.settings.start) ? o.settings.start : TODAY()))[0]; // 투자 집계 시작일: 기본은 시작일이 속한 달의 1일 (빈 가계부의 기본값이 섞이지 않게 원본으로 판단)
   o.fx = o.fx && typeof o.fx === 'object' ? o.fx : { u: 0 };
   o.del = o.del && typeof o.del === 'object' ? { ...o.del } : {};
