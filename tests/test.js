@@ -195,6 +195,18 @@ async function run() {
     // ===== 외화 · 하나머니 · 자동 환전 =====
     {
       const s = demoState(cb), st = s.settings.start;
+      s.accounts.push({ id: 'hb2', name: '나라사랑', type: 'bank', start: 500000, u: 1 });
+      s.fx = { USD: 1460, at: T, u: 1 };
+      s.tx.push({ id: 'usd1', date: addD(T, -1), acct: 'hb2', type: 'out', cur: 'USD', famt: 20, rate: 1460.8, amt: 29216, cat: '', to: '', memo: 'Claude', u: 1 });
+      cb.load(s); cb.invalidate(); const a = cb.S.accounts.find(x => x.id === 'hb2'), k = cb.balAt('hb2', T);
+      ok(k === 500000 - 29216, 'bank paying in USD without USD: KRW goes down by the converted amount ' + k);
+      ok(cb.valueAt(a, T) === k, 'bank card total (KRW + FX) equals the KRW balance used by 잔액 맞추기 ' + cb.valueAt(a, T));
+      ok(!Object.values(cb.fbookAt('hb2', T)).some(b => b.u < 0), 'no negative foreign holdings on a KRW account');
+      const s2 = JSON.parse(JSON.stringify(cb.S)); s2.accounts.find(x => x.id === 'hb2').fxAuto = false; cb.load(s2); cb.invalidate();
+      ok(cb.balAt('hb2', T) === 500000, 'auto exchange can still be turned off per account');
+    }
+    {
+      const s = demoState(cb), st = s.settings.start;
       s.accounts.push({ id: 'hb', name: '하나 나라사랑', type: 'bank', start: 1000000, u: 1 });
       s.accounts.push({ id: 'hm', name: '하나머니', type: 'prepaid', start: 5000, link: 'hb', chg: 'exact', cbp: 0, fxAuto: true, fstart: { JPY: { amt: 174652, rate: 9.1 } }, u: 1 });
       s.accounts.push({ id: 'yen', name: '엔화 지갑', type: 'foreign', cur: 'JPY', famt: 1000, frate: 9, u: 1 });
@@ -248,7 +260,7 @@ async function run() {
       A.autoAmt({}); cb.ACT.kp({ k: 'C' }); for (const k of '29500') cb.ACT.kp({ k }); A.kpGo({ d: 'next' });
       const fxa2 = cb.led().find(r => r.id === 'fxa:' + pay2.id); ok(fxa2.amt === 29500 && Math.abs(fxa2.rate - 1475) < 1e-9 && cb.led().find(r => r.id === 'chgp:fxa:' + pay2.id).amt === 24500, 'override KRW of auto exchange → rate and top-up follow');
       // 보기: 내역에 묶인 줄이 들여쓰기로
-      A.tab({ v: 'list' }); ok(d.querySelectorAll('#body .tx.child').length >= 2, 'list: child rows under the payment');
+      cb.U.month = pay2.date.slice(0, 7); A.tab({ v: 'list' }); ok(d.querySelectorAll('#body .tx.child').length >= 2, 'list: child rows under the payment'); // 월초에는 결제가 지난달에 있음
       for (const t of ['home', 'list', 'stats', 'assets']) { A.tab({ v: t }); ok(!err(), 'fx render ' + t); }
       A.detail({ v: 'hm' }); ok(!err() && /외화/.test(d.querySelector('#body').textContent) && /평균 매입/.test(d.querySelector('#body').textContent), 'wallet detail shows currency card'); A.back({});
       A.acctEdit({ id: 'hm' }); ok(/모자란 만큼만/.test(d.querySelector('#sheet-root').textContent) && d.querySelector('#sheet-root [data-f="fs.JPY.amt"]'), 'account form: charge mode + currency rows'); A.close({});

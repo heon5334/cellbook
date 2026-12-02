@@ -337,8 +337,9 @@ ACT.adjust = d => {
   const a = A(d.id); if (!canAdj(a)) return;
   if (a.type === 'prepaid') return adjPrepaid(a);
   const b = balAt(a.id, TODAY()), card = a.type === 'card', shown = card ? -b : b;
-  keypad({ ref: esc(a.name), title: card ? '실제 결제 예정 금액' : '실제 잔액', init: String(shown),
-    hint: `앱에서는 ${fmt(shown)}원이에요. 실제 금액을 넣으면 차액만큼 '잔액 조정' 기록이 생겨요. 지출·수입 통계에는 안 들어가요.`,
+  const fx = hasFx(a); // 외화 지갑이 있는 계좌: 여기서는 원화만 맞추고, 외화는 외화 지갑에서
+  keypad({ ref: esc(a.name), title: card ? '실제 결제 예정 금액' : fx ? '실제 원화 잔액' : '실제 잔액', init: String(shown),
+    hint: `앱에서는 ${fx ? '원화 ' : ''}${fmt(shown)}원이에요. 실제 금액을 넣으면 차액만큼 '잔액 조정' 기록이 생겨요. 지출·수입 통계에는 안 들어가요.${fx ? ' 외화는 외화 지갑에서 맞춰요.' : ''}`,
     ok: v => {
       const diff = Math.round((card ? -v : v) - b); if (!diff) return toast('이미 맞아요');
       const t = touch({ id: uid(), date: TODAY(), acct: a.id, type: 'adj', amt: diff, cat: '', to: '', memo: '잔액 조정' });

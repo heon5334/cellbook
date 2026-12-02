@@ -274,7 +274,7 @@ function rateAt(cur, date) {
   })();
 }
 const chgMode = a => a.chg === 'exact' || a.chg === 'fixed' ? a.chg : (+a.camt > 0 ? 'fixed' : 'exact'); // 충전식: 정한 금액만큼 / 모자란 만큼만
-const fxAutoOf = a => a.fxAuto != null ? !!a.fxAuto : a.type === 'prepaid'; // 외화가 모자라면 원화에서 자동 환전
+const fxAutoOf = a => a.fxAuto != null ? !!a.fxAuto : a.type !== 'foreign' && a.type !== 'invest'; // 외화가 모자라면 원화에서 자동 환전 (원화 계좌는 기본으로 켬)
 // 외화 장부 시작값: { 통화: { u: 보유량, c: 매입 원화 합계, rz: 실현 환차손익 } }
 function fbase(a) {
   const b = {};
