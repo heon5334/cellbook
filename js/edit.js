@@ -99,7 +99,7 @@ function txForm(id, init = {}) {
   if (t) {
     F = { ...t, tags: (t.tags || []).map(g => '#' + g).join(' ') };
     if (t.type === 'fx') { F.famt = String(t.famt || ''); F.rate = String(t.rate || ''); F.kamt = String(t.amt || ''); F.amt = ''; }
-    else if (t.cur) { F.amt = String(t.famt || ''); F.rate = String(t.rate || ''); }
+    else if (t.cur) { F.amt = String(t.famt || ''); F.rate = String(t.rate || ''); F.rateEdited = !t.rauto; }
     else F.amt = t.ex || (t.amt ? fmt(t.amt) : '');
   } else F = { id: null, type: 'out', amt: '', acct: QE.acct || lastAcct() || '', to: '', cat: '', date: QE.date || TODAY(), memo: '', tags: '', cur: '', ...init };
   drawTxForm();
@@ -108,7 +108,7 @@ function readTf() { for (const el of document.querySelectorAll('#sheet-root [dat
 const numOf = v => amtOf(v) || 0; // 환율처럼 소수가 있는 숫자 (못 읽으면 0)
 function tfAmtHint() {
   const el = $('#tfAmtH'); if (!el || F.type === 'fx') return; const v = amtOf(F.amt);
-  if (F.cur) { const rate = numOf(F.rate) || curRate(F.cur); el.textContent = v ? `= ${fmt(Math.abs(v) * rate)}원 (환율 ${fmtR(rate)})` : (rate ? '' : '환율을 넣으세요'); return; }
+  if (F.cur) { const rate = (F.rateEdited ? numOf(F.rate) : rateAt(F.cur, F.date || TODAY())) || numOf(F.rate); el.textContent = v ? `= ${fmt(Math.abs(v) * rate)}원 (환율 ${fmtR(rate)})` : (rate ? '' : '환율을 넣으세요'); return; }
   el.textContent = v == null ? (F.amt ? '금액을 확인하세요' : '') : /[+\-×÷*/만천]/.test(String(F.amt).replace(/^-/, '')) ? `= ${fmt(Math.abs(v))}원` : '';
 }
 function drawTxForm() {
@@ -164,7 +164,8 @@ function drawTxForm() {
 }
 INP.tf = el => {
   const f = el.dataset.f; F[f] = el.value;
-  if (f === 'cur') { readTf(); F.rate = F.cur ? String(curRate(F.cur) || '') : ''; if (F.type === 'fx') { const famt = amtOf(F.famt), rate = numOf(F.rate); F.kamt = famt && rate ? String(Math.round(famt * rate)) : F.kamt; } drawTxForm(); return; }
+  if (f === 'rate') F.rateEdited = true; // 직접 고친 환율은 그대로 씀
+  if (f === 'cur') { readTf(); F.rateEdited = false; F.rate = F.cur ? String(Math.round(rateAt(F.cur, F.date || TODAY()) * 10000) / 10000 || '') : ''; if (F.type === 'fx') { const famt = amtOf(F.famt), rate = numOf(F.rate); F.kamt = famt && rate ? String(Math.round(famt * rate)) : F.kamt; } drawTxForm(); return; }
   if (F.type === 'fx') { // 외화·환율·원화 중 둘을 넣으면 나머지를 채움
     const famt = amtOf(F.famt), rate = numOf(F.rate), kamt = amtOf(F.kamt), set = (k, v) => { F[k] = v; const x = $(`#sheet-root [data-f="${k}"]`); if (x) x.value = v; };
     if ((f === 'famt' || f === 'rate') && famt && rate) set('kamt', String(Math.round(famt * rate)));
@@ -174,7 +175,7 @@ INP.tf = el => {
   if (f === 'amt' || f === 'rate') tfAmtHint();
 };
 ACT.tfType = d => { readTf(); if (F.type === d.v) return; F.type = d.v; if (d.v === 'move' || d.v === 'fx') F.cat = ''; if (d.v !== 'move') F.to = ''; if (d.v !== 'move' && F.cat && catOf(F.cat)?.k !== (d.v === 'in' ? 'inc' : 'exp')) F.cat = '';
-  if (d.v === 'fx') { if (!F.cur) F.cur = fxCurs()[0] || 'USD'; F.side = F.side || 'buy'; F.rate = F.rate || String(curRate(F.cur) || ''); if (A(F.acct)?.type === 'foreign') F.acct = ''; } drawTxForm(); };
+  if (d.v === 'fx') { if (!F.cur) F.cur = fxCurs()[0] || 'USD'; F.side = F.side || 'buy'; F.rate = F.rate || String(Math.round(rateAt(F.cur, F.date || TODAY()) * 10000) / 10000 || ''); if (A(F.acct)?.type === 'foreign') F.acct = ''; } drawTxForm(); };
 ACT.tfSide = d => { readTf(); F.side = d.v; drawTxForm(); };
 ACT.tfCat = d => { readTf(); F.cat = F.cat === d.v ? '' : d.v; drawTxForm(); };
 ACT.tfDay = d => { readTf(); F.date = addD(TODAY(), +d.k); drawTxForm(); };
@@ -201,9 +202,9 @@ function tfBuild() {
   if (F.type === 'move' && !A(F.to)) { toast('받는 계좌를 고르세요'); return null; }
   if (F.type === 'move' && F.to === F.acct) { toast('보내는 곳과 받는 곳이 같아요'); return null; }
   if (F.cur) {
-    const famt = Math.round(Math.abs(v) * 100) / 100, rate = numOf(F.rate) || curRate(F.cur);
+    const auto = !F.rateEdited, famt = Math.round(Math.abs(v) * 100) / 100, rate = (auto ? rateAt(F.cur, F.date) : numOf(F.rate)) || numOf(F.rate);
     if (!(rate > 0)) { toast('환율을 넣으세요'); return null; }
-    Object.assign(o, { amt: Math.round(famt * rate), cur: F.cur, famt, rate: Math.round(rate * 10000) / 10000 });
+    Object.assign(o, { amt: Math.round(famt * rate), cur: F.cur, famt, rate: Math.round(rate * 10000) / 10000, ...(auto ? { rauto: 1 } : {}) }); // 자동 환율: 그날 환율을 따라감
   } else {
     const hasOp = /[+\-×÷*/]/.test(String(F.amt).replace(/^-/, ''));
     o.amt = Math.abs(Math.round(v)); o.ex = hasOp ? String(F.amt).trim() : '';
@@ -213,7 +214,7 @@ function tfBuild() {
   if (F.type === 'in' && !F.cur && F.link && txById(F.link)) o.link = F.link;
   return o;
 }
-const TX_OPT = ['tags', 'link', 'cur', 'famt', 'rate', 'side', 'ex', 'cbUse'];
+const TX_OPT = ['tags', 'link', 'cur', 'famt', 'rate', 'rauto', 'side', 'ex', 'cbUse'];
 const txLbl = o => `${o.memo || o.cat || TXL[o.type]} ${o.cur ? fmtF(o.famt, o.cur) : fmt(o.amt)}`;
 ACT.tfSave = () => {
   const o = tfBuild(); if (!o) return;
@@ -222,6 +223,7 @@ ACT.tfSave = () => {
     if (id) { const t = txById(id); if (!t) return; for (const k of TX_OPT) if (!(k in o)) delete t[k]; Object.assign(t, o); touch(t); }
     else { const t = touch({ id: uid(), ...o }); S.tx.push(t); U.flash = t.id; }
   });
+  if (o.cur) fxAfterEntry(o.date);
   toast(id ? '고쳤어요' : `기록했어요 · ${txLbl(o)}`, true);
 };
 ACT.tfDup = () => {
@@ -542,8 +544,39 @@ function fxFetch(silent) {
   }).catch(() => { if (!silent) toast('환율을 가져오지 못했어요. 인터넷을 확인하거나 계좌 설정에서 직접 넣을 수 있어요'); }).finally(() => { FX_BUSY = false; });
 }
 ACT.fxRefresh = () => fxFetch(false);
-// 앱을 열거나 다시 돌아왔을 때: 오늘 아직 안 받았으면 자동으로 (인터넷이 없으면 다음에)
-function fxAutoRefresh() { if (!S || TESTMODE || !fxCurs().length || S.fx.at === TODAY() || navigator.onLine === false) return; fxFetch(true); }
+// 앱을 열거나 다시 돌아왔을 때: 오늘 아직 안 받았으면 자동으로 (인터넷이 없으면 다음에), 지난 날짜에 빠진 환율도 채움
+function fxAutoRefresh() { if (!S || TESTMODE || !fxCurs().length || navigator.onLine === false) return; if (S.fx.at !== TODAY()) fxFetch(true); fxBackfill(); }
+// 외화 거래를 적은 직후: 오늘 거래면 최신 환율로 (마지막으로 받은 지 1시간이 지났으면 다시), 지난 날짜면 그날 환율을 받아 둠
+function fxAfterEntry(date) { if (!S || TESTMODE || navigator.onLine === false) return; if (date === TODAY() && (S.fx.at !== TODAY() || now() - (+S.fx.u || 0) > 36e5)) fxFetch(true); fxBackfill(); }
+// 그날 환율이 없는 외화 거래 날짜 (자동으로 생긴 행, 환율을 직접 적지 않은 거래만). 오늘은 fxFetch가 맡음
+function fxNeedDates() {
+  const T = TODAY(), st = S.settings.start, need = {};
+  for (const r of led()) {
+    if (!r.cur || !(r.auto || r.rauto) || r.date >= T || r.date < st) continue;
+    const h = S.fxh?.[r.date]; if (h && !h.del && +h[r.cur] > 0) continue;
+    (need[r.date] ||= new Set()).add(r.cur);
+  }
+  return Object.entries(need).sort((x, y) => x[0] < y[0] ? 1 : -1).slice(0, 20).map(([d, s]) => [d, [...s]]);
+}
+// 지난 날짜 환율 받기 (유럽중앙은행 고시 환율, 주말·휴일은 직전 영업일). 받은 환율은 날짜별 이력에 남아 그 뒤로 바뀌지 않음
+let FXH_BUSY = false;
+async function fxBackfill() {
+  if (!S || TESTMODE || FXH_BUSY || navigator.onLine === false) return;
+  const list = fxNeedDates(); if (!list.length) return;
+  FXH_BUSY = true; let got = 0;
+  try {
+    for (const [d, curs] of list) {
+      try {
+        const j = await (await fetch(`https://api.frankfurter.dev/v1/${d}?base=KRW&symbols=${curs.join(',')}`, { referrerPolicy: 'no-referrer', credentials: 'omit' })).json();
+        if (!j || !j.rates) continue;
+        const h = { ...(S.fxh[d] && !S.fxh[d].del ? S.fxh[d] : {}) }; let n = 0;
+        for (const c of curs) if (+j.rates[c] > 0) { h[c] = 1 / j.rates[c]; n++; }
+        if (n) { h.u = now(); S.fxh[d] = h; got++; }
+      } catch (e) { }
+    }
+  } finally { FXH_BUSY = false; }
+  if (got) { invalidate(); persist(); render(); }
+}
 ACT.fxNew = d => txForm(null, { type: 'fx', acct: d.id || QE.acct || '', side: 'buy', cur: fxCurs()[0] || 'USD', rate: String(curRate(fxCurs()[0] || 'USD') || '') });
 // 해외 자산 계좌를 다른 계좌의 외화 잔액으로 합치기
 ACT.fMerge = d => {

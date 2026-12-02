@@ -88,11 +88,12 @@ function cleanTx(t) {
   if (!o.link || o.type !== 'in') delete o.link;
   if (!Array.isArray(o.ok) || !o.ok.length) delete o.ok;
   if (o.cur) { o.cur = String(o.cur).toUpperCase(); if (!CUR_OK(o.cur)) delete o.cur; }
-  if (!o.cur) { delete o.famt; delete o.rate; delete o.side; if (o.type === 'fx') o.type = 'out'; } // 외화 없이는 환전이 될 수 없음
+  if (!o.cur) { delete o.famt; delete o.rate; delete o.side; delete o.rauto; if (o.type === 'fx') o.type = 'out'; } // 외화 없이는 환전이 될 수 없음
   else {
     o.famt = +o.famt || 0; if (o.type !== 'adj') o.famt = Math.abs(o.famt);
     o.rate = +o.rate > 0 ? +o.rate : (o.famt ? Math.abs(o.amt) / Math.abs(o.famt) : 0);
     if (o.type === 'fx') o.side = o.side === 'sell' ? 'sell' : 'buy'; else delete o.side;
+    if (o.rauto && o.type !== 'fx') o.rauto = 1; else delete o.rauto; // 환율을 직접 적지 않은 외화 거래: 그날 환율을 따라감
   }
   return o;
 }
@@ -304,7 +305,11 @@ function fdelta(r, id) {
 const led = () => LED || (LED = buildLedger());
 function buildLedger() {
   const today = TODAY(), st = S.settings.start;
-  const rows = S.tx.map((t, i) => ({ ...t, amt: +t.amt || 0, seq: i }));
+  const rows = S.tx.map((t, i) => {
+    const r = { ...t, amt: +t.amt || 0, seq: i };
+    if (r.rauto && r.cur && +r.famt) { const rate = rateAt(r.cur, r.date); if (rate > 0) { r.rate = rate; r.amt = Math.round(+r.famt * rate); } } // 그날 환율로 원화 환산
+    return r;
+  });
   let rk = 0;
   for (const r of S.rec) {
     if (!r.start || !(r.cur ? +r.famt : +r.amt) || !(+r.day) || !r.acct) continue;

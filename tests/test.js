@@ -193,6 +193,27 @@ async function run() {
 
 
     // ===== 외화 · 하나머니 · 자동 환전 =====
+    { // 외화가 빠질 때는 그날 환율로: 직접 환율을 안 적은 거래는 나중에 받은 그날 환율을 따라감
+      const s = demoState(cb), d1 = addD(T, -5), d2 = addD(T, -4);
+      s.accounts.push({ id: 'hb3', name: '나라사랑3', type: 'bank', start: 500000, u: 1 });
+      s.fx = { USD: 1500, at: T, u: 1 }; s.fxh = { [d1]: { USD: 1400, u: 1 } };
+      s.tx.push({ id: 'ra1', date: d2, acct: 'hb3', type: 'out', cur: 'USD', famt: 10, rate: 1500, rauto: 1, amt: 15000, cat: '', to: '', memo: 'auto rate', u: 1 });
+      s.tx.push({ id: 'rm1', date: d2, acct: 'hb3', type: 'out', cur: 'USD', famt: 10, rate: 1300, amt: 13000, cat: '', to: '', memo: 'my rate', u: 1 });
+      cb.load(s); cb.invalidate();
+      const g = id => cb.led().find(r => r.id === id);
+      ok(g('ra1').amt === 14000 && g('rm1').amt === 13000, 'auto-rate tx uses the rate of its date, typed rate kept ' + g('ra1').amt);
+      ok(cb.fxNeedDates().some(([d, c]) => d === d2 && c.includes('USD')), 'missing day rate is listed for backfill');
+      const s2 = JSON.parse(JSON.stringify(cb.S)); s2.fxh[d2] = { USD: 1450, u: 2 }; cb.load(s2); cb.invalidate();
+      ok(g('ra1').amt === 14500 && !cb.fxNeedDates().some(([d]) => d === d2), 'after that day rate arrives the KRW amount follows it');
+      cb.U.tab = 'list'; cb.QE.date = d2; const q = d.querySelector('#qeIn') || null;
+      const o = cb.parseQuick ? cb.qeParse && (() => { const el = d.querySelector('#qeIn'); if (!el) return null; el.value = '나라사랑3 10달러 커피'; el.dispatchEvent(new w.Event('input', { bubbles: true })); return cb.qeParse(); })() : null;
+      if (o) ok(o.rauto && Math.round(o.rate) === 1450, 'quick entry on a past date uses that date rate ' + o.rate);
+      cb.QE.date = null; const el0 = d.querySelector('#qeIn'); if (el0) el0.value = '';
+      cb.txForm(null, { type: 'out', acct: 'hb3', date: d2, cur: 'USD', amt: '10', memo: 'form usd' }); A.tfSave({});
+      const ft = cb.S.tx.find(x => x.memo === 'form usd'); ok(ft && ft.rauto === 1 && ft.amt === 14500, 'tx form: USD on a past date without a typed rate uses that date rate ' + (ft && ft.amt));
+      cb.txForm(null, { type: 'out', acct: 'hb3', date: d2, cur: 'USD', amt: '10', memo: 'form usd2' }); const rIn = d.querySelector('#sheet-root [data-f="rate"]'); rIn.value = '1300'; rIn.dispatchEvent(new w.Event('input', { bubbles: true })); A.tfSave({});
+      const ft2 = cb.S.tx.find(x => x.memo === 'form usd2'); ok(ft2 && !ft2.rauto && ft2.amt === 13000, 'tx form: typed rate is kept');
+    }
     {
       const s = demoState(cb), st = s.settings.start;
       s.accounts.push({ id: 'hb2', name: '나라사랑', type: 'bank', start: 500000, u: 1 });

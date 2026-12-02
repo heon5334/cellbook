@@ -165,8 +165,8 @@ function parseQuick(text) {
   o.memo = rest.join(' ').slice(0, 60);
   if (o.cur) { // 원화 금액을 함께 적었으면 그게 환산액, 아니면 환율로 계산
     const f = o.famt || 0;
-    if (o.type === 'fx') { o.rate = o.amt && f ? o.amt / f : rateAt(o.cur, o.date); if (!o.amt) o.amt = Math.round(f * o.rate); o.cat = ''; o.ex = ''; }
-    else { o.rate = o.amt && f ? o.amt / f : curRate(o.cur); o.amt = Math.round(f * o.rate); o.ex = ''; }
+    if (o.type === 'fx') { o.rdate = !(o.amt && f); o.rate = o.rdate ? rateAt(o.cur, o.date) : o.amt / f; if (!o.amt) o.amt = Math.round(f * o.rate); o.cat = ''; o.ex = ''; }
+    else { o.rauto = o.rdate = !(o.amt && f); o.rate = o.rauto ? rateAt(o.cur, o.date) : o.amt / f; o.amt = Math.round(f * o.rate); o.ex = ''; } // 원화를 안 적었으면 그날 환율
     o.rate = Math.round(o.rate * 10000) / 10000;
   }
   if (!o.acct) o.acct = QE.acct || lastAcct() || '';
@@ -199,6 +199,7 @@ function qeParse() {
   const o = parseQuick(t); if (!o) return null;
   o.tags = cleanTags(tags);
   if (!o.dateGiven && QE.date) o.date = QE.date;
+  if (o.cur && o.rdate) { o.rate = Math.round(rateAt(o.cur, o.date) * 10000) / 10000; o.amt = Math.round((o.famt || 0) * o.rate); } // 날짜가 정해진 뒤 그날 환율로
   const ov = QE.ov;
   if (ov.type && o.type !== 'move' && ov.type !== o.type) {
     o.type = ov.type;
@@ -213,11 +214,11 @@ function qeParse() {
     if (ov.famt != null) o.famt = ov.famt;
     if (ov.side) o.side = ov.side;
     const f = o.famt || 0;
-    if (ov.kamt != null) { o.amt = ov.kamt; if (f) o.rate = ov.kamt / f; }
-    else if (ov.rate != null) { o.rate = ov.rate; o.amt = Math.round(f * ov.rate); }
+    if (ov.kamt != null) { o.amt = ov.kamt; if (f) o.rate = ov.kamt / f; o.rauto = o.rdate = false; }
+    else if (ov.rate != null) { o.rate = ov.rate; o.amt = Math.round(f * ov.rate); o.rauto = o.rdate = false; }
     else if (ov.cur || ov.famt != null) {
-      if (o.amtGiven && !ov.cur) o.rate = f ? o.amt / f : o.rate; // 원화를 적어 뒀으면 그 금액 유지, 환율이 바뀜
-      else { o.rate = o.type === 'fx' ? rateAt(o.cur, o.date) : curRate(o.cur); o.amt = Math.round(f * o.rate); }
+      if (o.amtGiven && !ov.cur) { o.rate = f ? o.amt / f : o.rate; o.rauto = false; } // 원화를 적어 뒀으면 그 금액 유지, 환율이 바뀜
+      else { o.rate = rateAt(o.cur, o.date); o.amt = Math.round(f * o.rate); o.rauto = o.type !== 'fx'; }
     }
     o.rate = Math.round((o.rate || 0) * 10000) / 10000;
   }
@@ -279,10 +280,10 @@ function qeAdd() {
   const finish = acct => {
     const t = touch({ id: uid(), date: o.date, acct, type: o.type, amt: o.amt, ex: o.ex, cat: o.type === 'move' || o.type === 'fx' ? '' : o.cat, to: o.type === 'move' ? o.to : '', memo: o.memo,
       ...(o.tags?.length && o.type !== 'fx' ? { tags: o.tags } : {}), ...(o.cbUse && !o.cur ? { cbUse: o.cbUse } : {}),
-      ...(o.cur ? { cur: o.cur, famt: o.famt, rate: o.rate, ...(o.type === 'fx' ? { side: o.side || 'buy' } : {}) } : {}) });
+      ...(o.cur ? { cur: o.cur, famt: o.famt, rate: o.rate, ...(o.type === 'fx' ? { side: o.side || 'buy' } : o.rauto ? { rauto: 1 } : {}) } : {}) });
     el.value = ''; QE.ov = {}; QE.focus = true; U.flash = t.id; // 고른 날짜는 그대로 둠 (지난 날짜를 이어서 넣기 편하게)
     if (U.tab === 'list' && ym(o.date) !== U.month) U.month = ym(o.date);
-    commit(() => S.tx.push(t));
+    commit(() => S.tx.push(t)); if (t.cur) fxAfterEntry(t.date);
     toast(`기록했어요 · ${o.date === TODAY() ? '' : qDateLbl(o.date) + ' · '}${o.memo || o.cat || TXL[o.type]} ${o.cur ? fmtF(o.famt, o.cur) : fmt(o.amt)}`, true);
   };
   if (o.type === 'move' && !o.given && !QE.acct) {
