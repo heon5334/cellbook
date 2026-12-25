@@ -126,7 +126,7 @@ function vHome() {
       <button class="c"${at('tab', { v: 'stats' })}><div class="l">${+m.slice(5)}월 여윳돈</div><div class="v ${planSum(m).free < 0 ? 'neg' : ''}">${planSum(m).free < 0 ? '-' : ''}${man(Math.abs(planSum(m).free))}</div></button>
       <button class="c"${at('tab', { v: 'stats' })}><div class="l">${+m.slice(5)}월 수입</div><div class="v pos">${man(st.inc)}</div></button>
       <button class="c"${at('tab', { v: 'assets' })}><div class="l">총자산</div><div class="v">${man(tot)}</div></button></div>`
-    + (planGet() ? planCard(PI || planInfo(planGet().from)) + payCard() : '') + todoCard() + recapCard() + (planGet() ? goalCard() : budgetCard()) + homeAccts();
+    + ringCard() + (planGet() ? planCard(PI || planInfo(planGet().from)) + payCard() : '') + todoCard() + recapCard() + (planGet() ? goalCard() : budgetCard()) + homeAccts();
   return { hdr, body, qe: true };
 }
 

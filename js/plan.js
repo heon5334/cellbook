@@ -130,6 +130,22 @@ function planCard(I, page) {
   }).join('');
   return `<div class="card plan"><div class="ct">${mShort(I.m)} ${page ? '예산' : '남은 예산'}${page ? '' : `<button class="r lnk"${at('planPage')}>예산 화면</button>`}</div>${!page && I.m > ym(TODAY()) ? `<div class="pn soon">${mShort(I.m)} 1일부터 적용돼요</div>` : ''}${rows}</div>`;
 }
+// 자주 쓰는 3가지: 최근 60일 기록이 많은 예산 항목을 골라 이번 달에 몇 % 썼는지 (여가처럼 세부 항목을 고르는 묶음은 통째로)
+function ringCard() {
+  const p = planGet(); if (!p) return '';
+  const T = TODAY(), m = ym(T), I = planInfo(m), from = addD(T, -60), n = {}, c = [];
+  for (const g of I.groups) {
+    const whole = !g.g.items.length || g.g.items.some(i => i.def);
+    if (whole) c.push({ k: g.g.id + '|', n: g.g.n, cat: g.g.cats[0], v: g.v, b: g.av });
+    else for (const i of g.items) if (!i.buf && i.cats.length) c.push({ k: g.g.id + '|' + i.n, n: i.n.split('·')[0], cat: i.cats[0], v: i.v, b: i.b });
+  }
+  for (const r of S.tx) if (r.type === 'out' && r.date >= from && r.date <= T) { const w = planOf(r, p); if (w.out) continue; const k = c.some(x => x.k === w.g + '|') ? w.g + '|' : w.g + '|' + w.i; n[k] = (n[k] || 0) + 1; }
+  const xs = c.sort((a, b) => (n[b.k] || 0) - (n[a.k] || 0)).slice(0, 3); if (!xs.length) return '';
+  const C = 2 * Math.PI * 30, ring = x => {
+    const q = x.b > 0 ? Math.round(x.v / x.b * 100) : x.v ? 100 : 0, lv = lvOf(x.v, x.b), col = lv === 'over' ? 'var(--over)' : lv === 'warn' ? 'var(--amber)' : catIcon(x.cat, 'exp').c;
+    return `<button class="rg"${at('goList', { cat: x.cat })} aria-label="${esc(x.n)} 예산의 ${q}% 사용"><span class="rgw"><svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="30" fill="none" stroke="var(--track)" stroke-width="7"/>${q > 0 ? `<circle cx="36" cy="36" r="30" fill="none" stroke="${col}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(Math.min(100, q) / 100 * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 36 36)"/>` : ''}</svg><b class="${lv === 'over' ? 'neg' : ''}">${q}%</b></span><span class="rn">${esc(x.n)}</span><small>${man(x.v)} / ${man(x.b)}</small></button>`; };
+  return `<div class="card"><div class="ct">자주 쓰는 곳<span class="r">${planOn(m) ? `${mShort(m)} 예산 사용률` : `${mShort(m)} · 새 예산 기준`}</span></div><div class="rgs">${xs.map(ring).join('')}</div></div>`;
+}
 function goalCard() {
   const g = planGet()?.goal, a = g && A(g.acct); if (!a) return '';
   const v = Math.round(valueAt(a, TODAY())), p = Math.floor(v / g.amt * 100), lack = g.amt - v;
