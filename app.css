@@ -490,3 +490,19 @@ button.lhr>svg{color:var(--muted2)}
 .lhr .ib{width:32px;height:32px;color:var(--muted)}
 .btn.cur{margin-right:4px;background:var(--brand-lt);color:var(--brand)}
 .ai .ck .ord{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--brand);color:#fff;font-size:11px;font-weight:800}
+
+/* 묶음 예산 */
+.lv{font-style:normal;font-size:11px;font-weight:700;padding:2px 7px;border-radius:99px;margin-left:6px;white-space:nowrap}
+.lv.warn{background:var(--warn-lt);color:var(--warn)} .lv.over{background:var(--neg-lt);color:var(--neg)}
+.pg{display:block;width:100%;text-align:left;padding:12px 0;border-top:1px solid var(--line)}
+.ct+.pg{border-top:0;padding-top:2px}
+.pg1{display:flex;align-items:center;font-size:15px;margin-bottom:8px} .pgr{margin-left:auto;font-size:14px;white-space:nowrap}
+.pg2{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--muted);margin-top:7px}
+.ptb{border:1px solid var(--line2);border-radius:12px;overflow:hidden;margin:0 0 12px}
+.ph,.pr{display:grid;grid-template-columns:minmax(0,1fr) 62px 62px 66px;width:100%;font-size:13px;text-align:right;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.ph{border-top:0;background:var(--soft);color:var(--muted);font-size:12px;font-weight:600}
+.ph>span,.pr>span{padding:10px 6px;border-left:1px solid var(--line)} .ph>span:first-child,.pr>span:first-child{text-align:left;border-left:0;padding-left:10px}
+.pr>span:first-child{font-weight:600} .pr>span:last-child{font-weight:700} .pr:active{background:var(--soft2)}
+.pn{font-size:12.5px;color:var(--muted);padding-top:10px;line-height:1.5} .ptb .pn{padding:8px 10px;border-top:1px solid var(--line)} .pn b{color:var(--ink)} .pn b.neg{color:var(--neg)}
+.gl{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px} .gl b{font-size:20px} .gl span{font-size:13px;color:var(--muted)}
+.plsoon{display:flex;align-items:center;width:100%;text-align:left} .plsoon span{flex:1} .plsoon small{display:block;font-size:12.5px;color:var(--muted);margin-top:3px}

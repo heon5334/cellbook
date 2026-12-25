@@ -151,7 +151,7 @@ function drawTxForm() {
   openSheet(`${bh(isNew ? '새 기록' : '기록 수정')}
     <div class="seg3">${[['out', '지출'], ['in', '수입'], ['move', '이동'], ['fx', '환전']].map(([k, l]) => `<button class="${t.type === k ? 'on t-' + k : ''}"${at('tfType', { v: k })}>${l}</button>`).join('')}</div>
     ${amtBox}
-    ${isFx ? accBtn('acct', '계좌', '원화와 외화를 함께 두는 계좌') : t.type === 'move' ? accBtn('acct', '보내는 곳') + accBtn('to', '받는 곳') : `${catGrid(kind, t.cat, 'tfCat')}${accBtn('acct', t.type === 'in' ? '들어온 곳' : '나간 곳')}`}
+    ${isFx ? accBtn('acct', '계좌', '원화와 외화를 함께 두는 계좌') : t.type === 'move' ? accBtn('acct', '보내는 곳') + accBtn('to', '받는 곳') : `${catGrid(kind, t.cat, 'tfCat')}${subChips(t.cat, t.sub, t.memo)}${accBtn('acct', t.type === 'in' ? '들어온 곳' : '나간 곳')}`}
     ${curSel}${rateRow}
     <div class="frow"><span class="fk">날짜</span><input type="date" class="fin" value="${esc(t.date)}" data-i="tf" data-f="date" aria-label="날짜"><span class="fq"><button class="btn sm"${at('tfDay', { k: 0 })}>오늘</button><button class="btn sm"${at('tfDay', { k: -1 })}>어제</button></span></div>
     <div class="frow"><span class="fk">메모</span><input class="fin" list="memoList" maxlength="60" value="${esc(t.memo || '')}" data-i="tf" data-f="memo" aria-label="메모"></div>
@@ -211,10 +211,11 @@ function tfBuild() {
   }
   o.cat = F.type === 'move' ? '' : (F.cat || guessCat(memo, F.type) || ''); o.to = F.type === 'move' ? F.to : '';
   const tags = cleanTags(F.tags); if (tags.length) o.tags = tags;
+  const sub = subFor(o.cat, o.type, F.sub); if (sub) o.sub = sub;
   if (F.type === 'in' && !F.cur && F.link && txById(F.link)) o.link = F.link;
   return o;
 }
-const TX_OPT = ['tags', 'link', 'cur', 'famt', 'rate', 'rauto', 'side', 'ex', 'cbUse'];
+const TX_OPT = ['sub', 'tags', 'link', 'cur', 'famt', 'rate', 'rauto', 'side', 'ex', 'cbUse'];
 const txLbl = o => `${o.memo || o.cat || TXL[o.type]} ${o.cur ? fmtF(o.famt, o.cur) : fmt(o.amt)}`;
 ACT.tfSave = () => {
   const o = tfBuild(); if (!o) return;

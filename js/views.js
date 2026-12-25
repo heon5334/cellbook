@@ -93,6 +93,7 @@ function recapCard() {
   return `<div class="card recap"><div class="ct">${mShort(pm)} 결산<button class="x"${at('recapClose', { m: pm })} aria-label="닫기">${ico('close', 16)}</button></div>
     <div class="rk"><div><span>지출</span><b>${man(st.exp)}</b></div><div><span>수입</span><b class="pos">${man(st.inc)}</b></div><div><span>남은 돈</span><b class="${st.net >= 0 ? 'pos' : 'neg'}">${st.net >= 0 ? '+' : '-'}${man(Math.abs(st.net))}</b></div></div>
     ${top ? `<div class="rs">가장 많이 쓴 곳은 <b>${esc(top[0])}</b> ${man(top[1])}원이에요</div>` : ''}
+    ${planOn(pm) ? (() => { const I = planInfo(pm), s = planSum(pm); return `<div class="rs">예산 ${I.rest < 0 ? `<b class="neg">${fmt(-I.rest)}원 초과</b>` : `<b class="pos">${fmt(I.rest)}원 남김</b>`} · 저축 뺀 여윳돈 <b class="${s.free < 0 ? 'neg' : 'pos'}">${sgn(s.free)}원</b></div>`; })() : ''}
     <button class="lnk"${at('recapMore', { m: pm })}>통계에서 자세히</button></div>`;
 }
 function budgetCard() {
@@ -123,11 +124,12 @@ function vHome() {
   const hdr = `<div class="t">${+T.slice(5, 7)}월 ${+T.slice(8)}일 ${dayName(T)}요일</div><div class="sp"></div>${syncIcon() ? `<button class="ib"${at('syncMenu')} aria-label="동기화">${syncIcon()}</button>` : ''}${ib('gear', 'gear', '설정')}`;
   if (!S.accounts.length) return { hdr, body: noAccounts() };
   const m = ym(T), st = mstats(m), tot = groups(T).total;
-  const body = heroCard() + `<div class="trio">
+  const PI = planOn(m) ? planInfo(m) : null;
+  const body = (PI ? planHero(PI) : heroCard()) + `<div class="trio">
       <button class="c"${at('tab', { v: 'stats' })}><div class="l">${+m.slice(5)}월 지출</div><div class="v">${man(st.exp)}</div></button>
       <button class="c"${at('tab', { v: 'stats' })}><div class="l">${+m.slice(5)}월 수입</div><div class="v pos">${man(st.inc)}</div></button>
       <button class="c"${at('tab', { v: 'assets' })}><div class="l">총자산</div><div class="v">${man(tot)}</div></button></div>`
-    + todoCard() + recapCard() + budgetCard() + homeAccts();
+    + todoCard() + recapCard() + (PI ? planCard(PI) + goalCard() : planSoon() + budgetCard()) + homeAccts();
   return { hdr, body, qe: true };
 }
 

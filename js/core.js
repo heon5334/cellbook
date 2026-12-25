@@ -85,6 +85,7 @@ function cleanTx(t) {
   if (!TXL[o.type]) o.type = 'out';
   if (o.type !== 'adj') o.amt = Math.abs(o.amt);
   const tg = cleanTags(o.tags); if (tg.length) o.tags = tg; else delete o.tags;
+  if (typeof o.sub !== 'string' || !o.sub || o.type !== 'out') delete o.sub; // 여가 세부 항목 (직접 고른 것만)
   if (!o.link || o.type !== 'in') delete o.link;
   if (!Array.isArray(o.ok) || !o.ok.length) delete o.ok;
   if (o.cur) { o.cur = String(o.cur).toUpperCase(); if (!CUR_OK(o.cur)) delete o.cur; }

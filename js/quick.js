@@ -209,6 +209,7 @@ function qeParse() {
   if (ov.acct && A(ov.acct) && ov.acct !== o.to) { o.acct = ov.acct; o.given = true; }
   if (ov.to && A(ov.to) && o.type === 'move') o.to = ov.to;
   if (ov.cat != null && o.type !== 'move') o.cat = ov.cat;
+  o.sub = subFor(o.cat, o.type, ov.sub);
   if (o.cur || ov.cur) { // 미리보기에서 고친 외화 금액·원화·환율·방향·통화
     if (ov.cur) o.cur = ov.cur;
     if (ov.famt != null) o.famt = ov.famt;
@@ -238,6 +239,7 @@ function quickPreview(o) {
   else p.push(`<button class="pill ${tp}"${at('qType')}>${TXL[o.type]} ${o.amt ? fmt(o.amt) : '금액?'}</button>`);
   if (o.type === 'move') p.push(`<button class="pill"${at('qPick', { f: 'acct' })}>${esc(o.acct ? accName(o.acct) : '보내는 계좌?')}</button><span class="mut">→</span><button class="pill"${at('qPick', { f: 'to' })}>${esc(accName(o.to))}</button>`);
   else p.push(`<button class="pill ${o.cat ? 'c' : 'w'}"${at('qCat')}>${o.cat ? esc(o.cat) : '카테고리 선택'}</button>`, `<button class="pill"${at('qPick', { f: 'acct' })}>${esc(o.acct ? accName(o.acct) : '계좌?')}</button>`);
+  { const g = o.type === 'out' ? subGroup(o.cat) : null; if (g) p.push(`<button class="pill"${at('qSub')}>${esc(o.sub || subAuto(g, o.memo))}</button>`); }
   p.push(`<button class="pill"${at('qDate')}>${qDateLbl(o.date)}</button>`);
   for (const g of o.tags || []) p.push(`<span class="pill t">#${esc(g)}</span>`);
   if (o.cbUse) p.push('<span class="pill">캐시백 사용</span>');
@@ -278,7 +280,7 @@ function qeAdd() {
   if (o.cur && !(o.rate > 0)) return toast('환율이 없어요. 자산 탭에서 환율을 새로고침하세요');
   if (!accts().length) return toast('자산 탭에서 계좌를 먼저 추가하세요');
   const finish = acct => {
-    const t = touch({ id: uid(), date: o.date, acct, type: o.type, amt: o.amt, ex: o.ex, cat: o.type === 'move' || o.type === 'fx' ? '' : o.cat, to: o.type === 'move' ? o.to : '', memo: o.memo,
+    const t = touch({ id: uid(), date: o.date, acct, type: o.type, amt: o.amt, ex: o.ex, cat: o.type === 'move' || o.type === 'fx' ? '' : o.cat, to: o.type === 'move' ? o.to : '', memo: o.memo, ...(o.sub ? { sub: o.sub } : {}),
       ...(o.tags?.length && o.type !== 'fx' ? { tags: o.tags } : {}), ...(o.cbUse && !o.cur ? { cbUse: o.cbUse } : {}),
       ...(o.cur ? { cur: o.cur, famt: o.famt, rate: o.rate, ...(o.type === 'fx' ? { side: o.side || 'buy' } : o.rauto ? { rauto: 1 } : {}) } : {}) });
     el.value = ''; QE.ov = {}; QE.focus = true; U.flash = t.id; // 고른 날짜는 그대로 둠 (지난 날짜를 이어서 넣기 편하게)

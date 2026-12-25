@@ -53,6 +53,14 @@ async function run() {
     ok(cb.calc('18600÷3') === 6200 && cb.calc('1000+2×3') === 1006 && cb.calc('1÷0') === null && cb.calc('abc') === null, 'calc');
     ok(cb.amtOf('1.5만') === 15000 && cb.amtOf('3천') === 3000 && cb.amtOf('12,000원') === 12000 && cb.amtOf('9000÷3') === 3000 && cb.amtOf('abc') === null, 'amtOf: 만/천/수식');
 
+    // 묶음 예산: 분류 규칙과 형식 검사 (금액은 점검용 예시)
+    { const p = cb.cleanPlan({ from: '2027-01', groups: [{ id: 'l', n: '생활', items: [{ n: '평일', b: 100, cats: ['커피·디저트'] }, { n: '여유', b: 50, buf: 1 }] }, { id: 'f', n: '여가', cats: ['여가'], items: [{ n: '모임', b: 10, def: 1 }, { n: '주말', b: 5, wkend: ['커피·디저트'] }, { n: '쿠키', b: 5, kw: ['쿠키'] }] }, { id: 's', n: '쇼핑', b: 20, carry: 1, cats: ['쇼핑'], kw: ['프로틴'] }], outs: [{ n: '복권', kw: ['복권'] }] });
+      const q = (date, cat, memo = '', sub) => { const x = cb.planOf({ date, cat, memo, sub, acct: 'z' }, p); return x.out ? 'out:' + x.out : x.g + ':' + x.i; };
+      ok(q('2027-01-04', '커피·디저트') === 'l:평일' && q('2027-01-02', '커피·디저트') === 'f:주말', 'plan: weekday / weekend coffee');
+      ok(q('2027-01-04', '여가') === 'f:모임' && q('2027-01-04', '여가', '쿠키') === 'f:쿠키' && q('2027-01-04', '여가', '쿠키', '모임') === 'f:모임', 'plan: sub item auto / keyword / picked');
+      ok(q('2027-01-04', '건강', '프로틴') === 's:' && q('2027-01-04', '여가', '연금복권') === 'out:복권' && q('2027-01-04', '여행') === 'out:여행', 'plan: keyword group / outside budget');
+      ok(cb.cleanPlan({}) === null && cb.cleanPlan({ from: '2027-13', groups: [] }) === null, 'plan: bad file rejected'); }
+
     // 예전 백업(ver 2) 옮기기
     { const old = { ver: 2, settings: { start: '2026-01-01', isaLimit: 20000000, u: 5 }, accounts: [{ id: 'x1', name: '통장', type: 'bank', start: '1000', irate: '', iday: '', u: 3 }, { id: 'x2', name: '페이', type: 'prepaid', start: 0, th: '', camt: '50000', cbp: '', u: 3 }],
         cats: [{ id: 'c0', n: '식비·생활', i: '🍚', k: 'exp', u: 0 }], tx: [{ id: 'o1', date: '2026-01-02', acct: 'x1', type: 'out', amt: '5000', cat: '식비·생활', to: '', memo: '점심', u: 4 }, { id: 'o2', date: 'bad', acct: 'x1', type: 'out', amt: 1 }],

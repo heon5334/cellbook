@@ -90,6 +90,7 @@ async function onFiles(files) {
   if (!files.length) return;
   if (FILEMODE === 'json') {
     let d; try { d = JSON.parse(await files[0].text()); } catch (e) { return toast('셀가계부 백업 파일이 아니에요'); }
+    if (d && d.app === 'cellbook-plan') return applyPlanFile(d); // 예산 설정 파일
     if (d && d.enc && d.data) return askPw(d);
     const v = checkBackup(d); if (!v.ok) return toast(v.msg);
     return applyBackup(v);
@@ -209,7 +210,7 @@ function doClose(M) {
       let isa = 0;
       for (const a of S.accounts.filter(x => x.type === 'invest')) { const x = invSeries(a).find(y => y.m === m); if (x) inv[a.id] = { v: x.v, pl: x.pl, c: x.c }; }
       for (const a of S.accounts.filter(x => x.isa)) for (const r of led()) { if (r.date < s || r.date > e || r.date < st0) continue; if ((r.type === 'move' && r.to === a.id) || (r.type === 'in' && r.acct === a.id)) isa += r.amt; }
-      S.arch[m] = { inc: stt.inc, exp: stt.exp, cats: stt.cats, g: { cash: gg.cash, invest: gg.invest, foreign: gg.foreign, total: gg.total }, inv, isa, n: S.tx.filter(t => t.date >= s && t.date <= e).length, u: now() };
+      S.arch[m] = { inc: stt.inc, exp: stt.exp, cats: stt.cats, g: { cash: gg.cash, invest: gg.invest, foreign: gg.foreign, total: gg.total }, inv, isa, ...planArch(m), n: S.tx.filter(t => t.date >= s && t.date <= e).length, u: now() };
     }
     // 2) 정리 시점 잔액·투자 원금을 새 시작값으로
     const nb = {};

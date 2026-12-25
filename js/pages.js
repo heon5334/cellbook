@@ -69,6 +69,7 @@ const REM_L = d => +d ? `${d}일` : '끔';
 const BKE_L = d => +d ? `${d}일마다` : '끔';
 function vSet() {
   const back = `<button class="ib"${at('setBack')} aria-label="뒤로">${ico('back', 22)}</button>`;
+  if (U.setTab === 'plan') return vPlan();
   if (U.setTab === 'cat') {
     const st = mstats(ym(TODAY())), row = c => `<button class="srow"${at('catEdit', { id: c.id })}>${ciHTML(c.n, c.k)}<span class="sl">${esc(c.n)}${c.k === 'exp' ? `<small>이번 달 ${fmt(st.cats[c.n] || 0)}원</small>` : ''}</span><span class="sv">${+c.b ? `예산 ${man(c.b)}` : ''}</span>${ico('next', 16)}</button>`;
     return { hdr: `${back}<div class="t">카테고리</div>`, body: `<div class="sec">지출</div><div class="card tight">${S.cats.filter(c => c.k === 'exp').map(row).join('')}<button class="srow add"${at('catNew', { kind: 'exp' })}>${ico('plus', 18)}<span class="sl">지출 카테고리 추가</span></button></div>
@@ -85,6 +86,7 @@ function vSet() {
   }
   const bk = bkGet(), every = bk.every ?? 30, pin = pinGet();
   const body = `<div class="sec">예산 · 기록</div><div class="card tight">
+      ${srow('chart', '묶음 예산', 'planPage', {}, planGet() ? `${mShort(planGet().from)}부터` : '없음', '생활비·여가·쇼핑으로 나눈 예산')}
       ${srow('wallet', '한 달 예산', 'setBudget', {}, +S.settings.budget ? `${man(S.settings.budget)}원` : '정하지 않음', '홈에 오늘 쓸 수 있는 돈이 보여요')}
       ${srow('pie', '카테고리 · 카테고리 예산', 'openSet', { v: 'cat' }, `${S.cats.length}개`)}
       ${srow('sub', '정기 결제 · 이체', 'openSet', { v: 'rec' }, `${S.rec.length}건`)}
