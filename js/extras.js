@@ -74,6 +74,9 @@ function inbox() {
       if ((mc.get(t.memo + '|' + t.cat) || 0) >= 2) continue;
       nc++; items.push({ ic: 'alert', t: `‘${esc(t.memo)}’ 카테고리가 ${esc(t.cat)}이에요`, s: `${esc(g)}이(가) 맞나요?`, b: [[esc(g), 'catFix', { id: t.id, v: g }, 1], ['그대로', 'dismiss', { id: t.id, k: 'cat' }]] });
     }
+    // 메모 없는 쇼핑 (최근 14일, 최대 2건)
+    { let nm = 0; for (const t of [...recent].reverse()) { if (nm >= 2) break; if (t.type !== 'out' || !/쇼핑/.test(t.cat || '') || (t.memo || '').trim() || okHas(t, 'memo') || dayGap(t.date, T) > 14) continue;
+      nm++; items.push({ ic: 'edit', t: `쇼핑 ${fmt(t.amt)}원, 무엇을 샀나요?`, s: `${dLabel(t.date)} · 메모에 한 단어만 적어 두세요`, b: [['메모', 'memoFix', { id: t.id }, 1], ['그대로', 'dismiss', { id: t.id, k: 'memo' }]] }); } }
     const uq = uncatQueue(); if (uq.length) items.push({ ic: 'dots', t: `카테고리 없는 기록 ${uq.length}건`, s: '골라 주면 통계가 정확해져요', b: [['정리', 'fixUncat', {}, 1]] });
     const pm = addM(ym(T), -1);
     if (pm >= ym(invStart())) for (const a of accts().filter(x => x.type === 'invest')) if (getVal(a.id, pm) == null && !archOf(pm))
@@ -91,7 +94,7 @@ function inbox() {
     for (const it of items) {
       const [go, dis] = it.b, a = go[1], d = go[2] || {};
       it.key = a + ':' + (d.id || d.m || '') + (d.p ? ':' + d.p : '');
-      it.go = ['linkOpen', 'xferFix', 'catFix'].includes(a) ? ['tx', { id: d.id }] : [a, d];
+      it.go = ['linkOpen', 'xferFix', 'catFix', 'memoFix'].includes(a) ? ['tx', { id: d.id }] : [a, d];
       it.dis = dis ? [dis[1], dis[2] || {}] : ['todoHide', { k: it.key }];
     }
     return items.filter(it => !hide[it.key]);

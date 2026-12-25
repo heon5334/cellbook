@@ -123,7 +123,7 @@ function vHome() {
       <button class="c"${at('tab', { v: 'stats' })}><div class="l">${+m.slice(5)}월 지출</div><div class="v">${man(st.exp)}</div></button>
       <button class="c"${at('tab', { v: 'stats' })}><div class="l">${+m.slice(5)}월 수입</div><div class="v pos">${man(st.inc)}</div></button>
       <button class="c"${at('tab', { v: 'assets' })}><div class="l">총자산</div><div class="v">${man(tot)}</div></button></div>`
-    + (planGet() ? planCard(PI || planInfo(planGet().from)) : '') + todoCard() + recapCard() + (planGet() ? goalCard() : budgetCard()) + homeAccts();
+    + (planGet() ? planCard(PI || planInfo(planGet().from)) + payCard() : '') + todoCard() + recapCard() + (planGet() ? goalCard() : budgetCard()) + homeAccts();
   return { hdr, body, qe: true };
 }
 

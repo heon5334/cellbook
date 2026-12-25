@@ -506,3 +506,8 @@ button.lhr>svg{color:var(--muted2)}
 .pn{font-size:12.5px;color:var(--muted);padding-top:10px;line-height:1.5} .ptb .pn{padding:8px 10px;border-top:1px solid var(--line)} .pn b{color:var(--ink)} .pn b.neg{color:var(--neg)}
 .gl{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px} .gl b{font-size:20px} .gl span{font-size:13px;color:var(--muted)}
 .pn.soon{padding:0 0 10px;margin-top:-6px} .pn.soon+.pg{border-top:0;padding-top:2px}
+.pay .ct .mut{font-weight:500}
+.pi{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 0;border-top:1px solid var(--line)} .pay .ct+.pi{border-top:0;padding-top:0}
+.pi:disabled{color:inherit;opacity:1} .bx{width:24px;height:24px;border-radius:8px;border:1.5px solid var(--line2);display:grid;place-items:center;flex:none;color:var(--on-brand)}
+.pi.on .bx{background:var(--brand);border-color:var(--brand)} .pt{flex:1;min-width:0;font-size:14.5px} .pt small{display:block;font-size:12.5px;color:var(--muted);margin-top:2px} .pt small b{color:var(--ink)} .pt small b.neg{color:var(--neg)}
+.pi.on .pt b{color:var(--muted);text-decoration:line-through} .pt em{font-style:normal;font-size:11px;color:var(--muted);background:var(--soft);border-radius:99px;padding:2px 7px;margin-left:6px}

@@ -1,7 +1,8 @@
 'use strict';
 // 예산 계획: 묶음 예산(생활비·여가·쇼핑), 여가 세부 항목, 쇼핑 이월, 비상금 목표, 월말 요약
 // 금액과 규칙은 코드에 두지 않고 설정(S.settings.plan)에만 저장한다. 거래에는 직접 고른 세부 항목 sub만 더한다.
-/* 형식: { from: 'YYYY-MM', groups: [{ id, n, cats, kw, carry, b, items: [{ n, b, cats, kw, wkend, buf, def, refund }] }], outs: [{ n, cats, kw, accts }], goal: { acct, amt } }
+/* 형식: { from: 'YYYY-MM', groups: [{ id, n, cats, kw, carry, b, items: [{ n, b, cats, kw, wkend, buf, def, refund }] }], outs: [{ n, cats, kw, accts }], goal: { acct, amt }, pays: [{ id, n, day, items: [{ id, n, kind, acct, amt, cat, opt }] }] }
+   pays 월급날 할 일 · kind: in 그 카테고리 입금이 있으면 끝 / cover 그날 계좌에 낼 돈이 있으면 끝 / move 그 계좌로 옮기면 끝 / reach 잔액이 목표에 닿으면 끝 / 없으면 직접 체크 · opt 선택
    carry 남은 금액 이월 · wkend 토·일에 쓴 이 카테고리 · buf 여유(다른 항목이 넘칠 때) · def 규칙에 안 걸리면 여기 · refund 연결 안 한 이 수입 카테고리를 뺌 */
 const strs = v => (Array.isArray(v) ? v : []).filter(x => typeof x === 'string' && x.trim()).map(x => x.trim().slice(0, 40)).slice(0, 30);
 const won0 = v => Math.max(0, Math.round(+v || 0));
@@ -12,7 +13,9 @@ function cleanPlan(p) {
     items: (Array.isArray(g.items) ? g.items : []).filter(x => x && x.n).slice(0, 20).map(x => ({ ...rule(x), b: won0(x.b), wkend: strs(x.wkend), refund: strs(x.refund), ...(x.buf ? { buf: 1 } : {}), ...(x.def ? { def: 1 } : {}) })) }));
   if (!groups.length) return null;
   return { from: p.from, groups, outs: (Array.isArray(p.outs) ? p.outs : []).filter(x => x && x.n).slice(0, 20).map(x => ({ ...rule(x), accts: strs(x.accts) })),
-    goal: p.goal && p.goal.acct && +p.goal.amt > 0 ? { acct: String(p.goal.acct), amt: won0(p.goal.amt) } : null };
+    goal: p.goal && p.goal.acct && +p.goal.amt > 0 ? { acct: String(p.goal.acct), amt: won0(p.goal.amt) } : null,
+    pays: (Array.isArray(p.pays) ? p.pays : []).filter(x => x && x.id && x.n && +x.day >= 1 && +x.day <= 31).slice(0, 6).map(x => ({ id: String(x.id).slice(0, 20), n: String(x.n).slice(0, 20), day: Math.round(+x.day),
+      items: (Array.isArray(x.items) ? x.items : []).filter(i => i && i.id && i.n).slice(0, 10).map(i => ({ id: String(i.id).slice(0, 20), n: String(i.n).slice(0, 40), kind: ['in', 'cover', 'move', 'reach'].includes(i.kind) ? i.kind : '', acct: String(i.acct || ''), amt: won0(i.amt), cat: String(i.cat || ''), ...(i.opt ? { opt: 1 } : {}) })) })) };
 }
 const planGet = () => MEMO.plan ??= (cleanPlan(S?.settings?.plan) || false);
 const planOn = (m = ym(TODAY())) => { const p = planGet(); return p && m >= p.from ? p : null; };
@@ -28,7 +31,7 @@ function planOf(r, p = planGet()) {
   const o = p.outs.find(x => x.accts.includes(r.acct) || hasKw(x, t) || x.cats.includes(cat)); if (o) return { out: o.n };
   const k = p.groups.find(g => hasKw(g, t)); if (k) return { g: k.id, i: '' }; // 메모로 정한 묶음 (예: 프로틴 → 쇼핑)
   if (isWkend(r.date)) for (const g of p.groups) { const i = g.items.find(x => x.wkend.includes(cat)); if (i) return { g: g.id, i: i.n }; }
-  for (const g of p.groups) { const i = g.items.find(x => x.cats.includes(cat)); if (i) return { g: g.id, i: i.n }; }
+  for (const g of p.groups) { const xs = g.items.filter(x => x.cats.includes(cat)), i = xs.find(x => hasKw(x, t)) || xs.find(x => !x.kw.length); if (i) return { g: g.id, i: i.n }; }
   const g = p.groups.find(x => x.cats.includes(cat)); if (!g) return { out: cat || '미분류' };
   if (!g.items.length) return { g: g.id, i: '' };
   return { g: g.id, i: g.items.some(x => x.n === r.sub) ? r.sub : g.items.some(x => x.def) ? subAuto(g, r.memo) : '' };
@@ -123,6 +126,34 @@ function planSumCard(m) {
     ${kvRow('수입', fmt(s.inc) + '원')}${kvRow('전체 지출', '-' + fmt(s.exp) + '원')}${kvRow('저축 · 비상금 · 투자', (s.save >= 0 ? '-' : '+') + fmt(Math.abs(s.save)) + '원')}
     ${kvRow('여윳돈', sgn(s.free) + '원', s.free < 0 ? 'neg' : 'pos')}<div class="pn">여윳돈 = 수입 − 전체 지출 − 저축</div></div>`;
 }
+/* ---------- 월급날 할 일 ---------- */
+// 월급날 하루 전부터 5일 뒤까지. 기록으로 알 수 있는 건 저절로 체크
+function payEvents() {
+  const p = planGet(), T = TODAY(), out = []; if (!p) return out;
+  for (const x of p.pays) for (const k of [-1, 0, 1]) { const m = addM(ym(T), k), d = `${m}-${pad2(Math.min(x.day, lastDay(m)))}`; if (T >= addD(d, -1) && T <= addD(d, 5) && d >= S.settings.start) out.push({ x, d }); }
+  return out.sort((a, b) => a.d < b.d ? -1 : 1);
+}
+function payItem(x, d, i) {
+  const T = TODAY(), key = `${x.id}|${d}|${i.id}`, man1 = !!S.settings.payDone?.[key], a = A(i.acct); let auto = false, s = '';
+  if (i.kind === 'in') { const r = led().find(r => r.type === 'in' && r.cat === i.cat && r.date >= addD(d, -2) && r.date <= addD(d, 3) && r.date <= T); auto = !!r; s = r ? `${dLabel(r.date)} ${fmt(r.amt)}원` : T < d ? `${dLabel(d)} 예정` : '아직 입금 기록이 없어요'; }
+  else if (i.kind === 'cover' && a) { const e = T < d ? T : d, dep = led().filter(r => r.auto === 'dep' && r.acct === a.id && r.date === d && r.date <= T).reduce((q, r) => q + r.amt, 0), v = Math.round(balAt(a.id, e) + dep); auto = v >= i.amt; s = `${esc(a.name)} ${fmt(v)}원${auto ? '' : ` · <b class="neg">${fmt(i.amt - v)}원 부족</b>`}`; }
+  else if (i.kind === 'move' && a) { const v = led().filter(r => r.type === 'move' && r.to === a.id && r.date >= addD(d, -1) && r.date <= T).reduce((q, r) => q + r.amt, 0); auto = v >= i.amt; s = `${esc(a.name)}(으)로 ${fmt(i.amt)}원${v && !auto ? ` · ${fmt(v)}원 옮김` : ''}`; }
+  else if (i.kind === 'reach' && a) { const v = Math.round(balAt(a.id, T)); auto = v >= i.amt; s = auto ? `${esc(a.name)} ${fmt(v)}원` : `<b>${fmt(i.amt - v)}원</b> 더 넣으면 ${fmt(i.amt)}원`; }
+  return { i, key, auto, done: auto || man1, s };
+}
+function payCard() {
+  return payEvents().map(({ x, d }) => {
+    const off = `${x.id}|${d}|off`, its = x.items.map(i => payItem(x, d, i)), must = its.filter(y => !y.i.opt);
+    if (S.settings.payDone?.[off] || !its.length || must.every(y => y.done)) return '';
+    return `<div class="card pay"><div class="ct">${esc(x.n)}<span class="mut sm">${dLabel(d)} · ${must.filter(y => y.done).length}/${must.length}</span><button class="x"${at('payTick', { k: off })} aria-label="이번에는 닫기">${ico('close', 16)}</button></div>
+      ${its.map(y => `<button class="pi${y.done ? ' on' : ''}"${y.auto ? ' disabled' : at('payTick', { k: y.key })} role="checkbox" aria-checked="${y.done}"><span class="bx">${y.done ? ico('check', 15) : ''}</span><span class="pt"><b>${esc(y.i.n)}</b>${y.i.opt ? '<em>선택</em>' : ''}${y.s ? `<small>${y.s}</small>` : ''}</span></button>`).join('')}</div>`;
+  }).join('');
+}
+ACT.payTick = d => commit(() => {
+  const cut = addD(TODAY(), -60), o = Object.fromEntries(Object.entries(S.settings.payDone || {}).filter(([k]) => (k.split('|')[1] || '') >= cut)); // 지난 체크는 정리
+  if (o[d.k]) delete o[d.k]; else o[d.k] = 1; S.settings = { ...S.settings, payDone: o, u: now() };
+});
+
 function vPlan() {
   const back = `<button class="ib"${at('setBack')} aria-label="뒤로">${ico('back', 22)}</button>`, p = planGet();
   const load = `<div class="card tight">${srow('up', '예산 설정 파일 불러오기', 'importJson', {}, '', '직접 적은 거래는 바뀌지 않아요')}${p ? srow('trash', '예산 계획 끄기', 'planOff', {}, '', '', 'dan') : ''}</div>`;
