@@ -121,31 +121,28 @@ function planHero(I) {
     ${pbar(I.B ? I.spent / I.B * 100 : 0, lvOf(I.spent, I.B))}
     <div class="meta"><span>${mShort(I.m)} 예산 ${over ? `<b>${fmt(-I.rest)}원 초과</b>` : `<b>${fmt(I.rest)}원</b> 남음`} <span>/ ${man(I.B)}원</span></span><span>${I.left ? I.left + '일 남음' : '끝난 달'}</span></div></div>`;
 }
-function planCard(I, page) {
-  const rows = I.groups.map(x => {
-    const k = 'pg:' + x.g.id, open = U.open[k];
-    const items = open ? `<div class="ptb"><div class="ph"><span>항목</span><span>예산</span><span>사용</span><span>남음</span></div>${(x.items.length ? x.items : [{ n: x.g.n, b: x.b, v: x.v, lv: x.lv, solo: 1 }]).map(i => `<button class="pr ${i.lv}"${at('planEdit', { g: x.g.id, i: i.solo ? '' : i.n })}><span>${esc(i.n)}${lvTag(i.lv)}</span><span>${fmt(i.b)}</span><span>${fmt(i.v)}</span><span class="${(i.solo ? x.rest : i.b - i.v) < 0 ? 'neg' : ''}">${fmt(i.solo ? x.rest : i.b - i.v)}</span></button>`).join('')}
-      ${x.g.carry ? `<div class="pn">지난달까지 이월 <b class="${x.carry < 0 ? 'neg' : ''}">${sgn(x.carry)}원</b> · 이번 달 쓸 수 있는 돈 <b>${fmt(x.av)}원</b></div>` : ''}${x.items.some(i => i.buf) ? '<div class="pn">여유의 사용액은 다른 항목이 예산을 넘은 금액이에요</div>' : ''}<div class="pn">항목을 누르면 예산을 바꿀 수 있어요</div></div>` : '';
-    return `<button class="pg"${at('planOpen', { k })} aria-expanded="${!!open}"><span class="pg1"><b>${esc(x.g.n)}</b>${lvTag(x.lv)}<span class="pgr">${restT(x.rest)}</span></span>${pbar(x.av > 0 ? x.v / x.av * 100 : x.v ? 100 : 0, x.lv)}<span class="pg2"><span>${fmt(x.v)} / ${fmt(x.av)}원${x.carry ? ` (이월 ${sgn(x.carry)})` : ''}</span><span>${open ? '접기' : '자세히'}</span></span></button>${items}`;
-  }).join('');
-  return `<div class="card plan"><div class="ct">${mShort(I.m)} ${page ? '예산' : '남은 예산'}${page ? '' : `<button class="r lnk"${at('planPage')}>예산 화면</button>`}</div>${!page && I.m > ym(TODAY()) ? `<div class="pn soon">${mShort(I.m)} 1일부터 적용돼요</div>` : ''}${rows}</div>`;
+// 묶음 하나의 세부 항목 표
+function planItems(x) {
+  return `<div class="ptb"><div class="ph"><span>항목</span><span>예산</span><span>사용</span><span>남음</span></div>${(x.items.length ? x.items : [{ n: x.g.n, b: x.b, v: x.v, lv: x.lv, solo: 1 }]).map(i => `<button class="pr ${i.lv}"${at('planEdit', { g: x.g.id, i: i.solo ? '' : i.n })}><span>${esc(i.n)}${lvTag(i.lv)}</span><span>${fmt(i.b)}</span><span>${fmt(i.v)}</span><span class="${(i.solo ? x.rest : i.b - i.v) < 0 ? 'neg' : ''}">${fmt(i.solo ? x.rest : i.b - i.v)}</span></button>`).join('')}
+    ${x.g.carry ? `<div class="pn">지난달까지 이월 <b class="${x.carry < 0 ? 'neg' : ''}">${sgn(x.carry)}원</b> · 이번 달 쓸 수 있는 돈 <b>${fmt(x.av)}원</b></div>` : ''}${x.items.some(i => i.buf) ? '<div class="pn">여유의 사용액은 다른 항목이 예산을 넘은 금액이에요</div>' : ''}<div class="pn">항목을 누르면 예산을 바꿀 수 있어요</div></div>`;
 }
-// 자주 쓰는 3가지: 최근 60일 기록이 많은 예산 항목을 골라 이번 달에 몇 % 썼는지 (여가처럼 세부 항목을 고르는 묶음은 통째로)
+// 예산 화면: 묶음별 막대
+function planCard(I) {
+  return `<div class="card plan"><div class="ct">${mShort(I.m)} 예산</div>${I.groups.map(x => {
+    const k = 'pg:' + x.g.id, open = U.open[k];
+    return `<button class="pg"${at('planOpen', { k })} aria-expanded="${!!open}"><span class="pg1"><b>${esc(x.g.n)}</b>${lvTag(x.lv)}<span class="pgr">${restT(x.rest)}</span></span>${pbar(x.av > 0 ? x.v / x.av * 100 : x.v ? 100 : 0, x.lv)}<span class="pg2"><span>${fmt(x.v)} / ${fmt(x.av)}원${x.carry ? ` (이월 ${sgn(x.carry)})` : ''}</span><span>${open ? '접기' : '자세히'}</span></span></button>${open ? planItems(x) : ''}`; }).join('')}</div>`;
+}
+// 홈: 묶음별 예산을 몇 % 썼는지 원형으로. 누르면 아래에 세부 항목 (새 예산이 시작되기 전에는 이번 달 지출을 새 예산에 비춰 봄)
+const RCOL = ['#2E8B57', '#7A4FB0', '#D2692F', '#2F6FDB', '#1B8A8F', '#B7791F', '#C2416B', '#5C6BC0'];
 function ringCard() {
   const p = planGet(); if (!p) return '';
-  const T = TODAY(), m = ym(T), I = planInfo(m), from = addD(T, -60), n = {}, c = [];
-  for (const g of I.groups) {
-    const whole = !g.g.items.length || g.g.items.some(i => i.def);
-    if (whole) c.push({ k: g.g.id + '|', n: g.g.n, cat: g.g.cats[0], v: g.v, b: g.av });
-    else for (const i of g.items) if (!i.buf && i.cats.length) c.push({ k: g.g.id + '|' + i.n, n: i.n.split('·')[0], cat: i.cats[0], v: i.v, b: i.b });
-  }
-  for (const r of S.tx) if (r.type === 'out' && r.date >= from && r.date <= T) { const w = planOf(r, p); if (w.out) continue; const k = c.some(x => x.k === w.g + '|') ? w.g + '|' : w.g + '|' + w.i; n[k] = (n[k] || 0) + 1; }
-  const xs = c.sort((a, b) => (n[b.k] || 0) - (n[a.k] || 0)).slice(0, 3); if (!xs.length) return '';
-  const C = 2 * Math.PI * 30, ring = x => {
-    const q = x.b > 0 ? Math.round(x.v / x.b * 100) : x.v ? 100 : 0, lv = lvOf(x.v, x.b), col = lv === 'over' ? 'var(--over)' : lv === 'warn' ? 'var(--amber)' : catIcon(x.cat, 'exp').c;
-    return `<button class="rg"${at('goList', { cat: x.cat })} aria-label="${esc(x.n)} 예산의 ${q}% 사용"><span class="rgw"><svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="30" fill="none" stroke="var(--track)" stroke-width="7"/>${q > 0 ? `<circle cx="36" cy="36" r="30" fill="none" stroke="${col}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(Math.min(100, q) / 100 * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 36 36)"/>` : ''}</svg><b class="${lv === 'over' ? 'neg' : ''}">${q}%</b></span><span class="rn">${esc(x.n)}</span><small>${man(x.v)} / ${man(x.b)}</small></button>`; };
-  return `<div class="card"><div class="ct">자주 쓰는 곳<span class="r">${planOn(m) ? `${mShort(m)} 예산 사용률` : `${mShort(m)} · 새 예산 기준`}</span></div><div class="rgs">${xs.map(ring).join('')}</div></div>`;
+  const m = ym(TODAY()), on = planOn(m), I = planInfo(m), C = 2 * Math.PI * 30, sel = I.groups.find(x => x.g.id === U.ring);
+  const ring = (x, i) => {
+    const q = x.av > 0 ? Math.round(x.v / x.av * 100) : x.v ? 100 : 0, col = x.lv === 'over' ? 'var(--over)' : x.lv === 'warn' ? 'var(--amber)' : RCOL[i % RCOL.length];
+    return `<button class="rg${sel === x ? ' on' : ''}"${at('ringOpen', { k: x.g.id })} aria-expanded="${sel === x}" aria-label="${esc(x.g.n)} 예산의 ${q}% 사용"><span class="rgw"><svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="30" fill="none" stroke="var(--track)" stroke-width="7"/>${q > 0 ? `<circle cx="36" cy="36" r="30" fill="none" stroke="${col}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(Math.min(100, q) / 100 * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 36 36)"/>` : ''}</svg><b class="${x.lv === 'over' ? 'neg' : ''}">${q}%</b></span><span class="rn">${esc(x.g.n)}</span><small>${man(x.v)} / ${man(x.av)}</small><small class="rr ${x.rest < 0 ? 'neg' : ''}">${x.rest < 0 ? `${man(-x.rest)} 초과` : `${man(x.rest)} 남음`}</small></button>`; };
+  return `<div class="card"><div class="ct">${mShort(m)} 예산<button class="r lnk"${at('planPage')}>예산 화면</button></div>${on ? '' : `<div class="pn soon">새 예산에 비춰 본 이번 달 지출 · ${mShort(p.from)} 1일부터 적용</div>`}<div class="rgs">${I.groups.map(ring).join('')}</div>${sel ? `<div class="rgd">${planItems(sel)}</div>` : ''}</div>`;
 }
+ACT.ringOpen = d => { U.ring = U.ring === d.k ? '' : d.k; render(); };
 function goalCard() {
   const g = planGet()?.goal, a = g && A(g.acct); if (!a) return '';
   const v = Math.round(valueAt(a, TODAY())), p = Math.floor(v / g.amt * 100), lack = g.amt - v;
@@ -194,7 +191,7 @@ function vPlan() {
   const cm = ym(TODAY()), hi = cm > p.from ? cm : p.from; let m = U.planM || hi; if (m < p.from) m = p.from; if (m > hi) m = hi;
   const I = planInfo(m), nav = `<div class="mo"><button class="ar${m <= p.from ? ' off' : ''}"${at('planMon', { m: addM(m, -1) })} aria-label="이전 달">${ico('prev', 18)}</button><span>${mShort(m)}</span><button class="ar${m >= hi ? ' off' : ''}"${at('planMon', { m: addM(m, 1) })} aria-label="다음 달">${ico('next', 18)}</button></div>`;
   const outs = I.outs.length ? `<div class="card"><div class="ct">예산 밖 지출<span class="r">${fmt(I.outs.reduce((s, x) => s + x[1], 0))}원</span></div>${I.outs.map(([k, v]) => kvRow(esc(k), fmt(v) + '원')).join('')}</div>` : '';
-  return { hdr: `${back}<div class="t">예산</div><div class="sp"></div>${nav}`, body: `${planHero(I)}${I.arch ? '<div class="note">정리한 달이라 묶음 합계만 보여요</div>' : ''}${planCard(I, true)}${goalCard()}${m <= cm ? planSumCard(m) : ''}${outs}${load}` };
+  return { hdr: `${back}<div class="t">예산</div><div class="sp"></div>${nav}`, body: `${planHero(I)}${I.arch ? '<div class="note">정리한 달이라 묶음 합계만 보여요</div>' : ''}${planCard(I)}${goalCard()}${m <= cm ? planSumCard(m) : ''}${outs}${load}` };
 }
 ACT.planPage = () => { U.planM = ''; ACT.openSet({ v: 'plan' }); };
 ACT.planMon = d => { U.planM = d.m; render(); };
