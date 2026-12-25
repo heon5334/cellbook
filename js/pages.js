@@ -86,7 +86,7 @@ function vSet() {
       ${sav.length ? `<div class="sec">적금 자동 납입</div><div class="card tight">${sav.map(a => `<button class="srow"${at('acctEdit', { id: a.id })}>${ciMove()}<span class="sl">${esc(a.name)}<small>매달 ${a.mday}일 · ${accS(a.mfrom)} → ${esc(a.name)}</small></span><span class="sv">${fmt(a.mamt)}</span>${ico('next', 16)}</button>`).join('')}</div>` : ''}
       <div class="note">월급, 구독료, 관리비, 적금 이체처럼 매달 같은 날 생기는 돈은 여기에 두면 그날 자동으로 기록돼요. 청약·적금 납입은 계좌 설정의 '매달 자동 납입'에서도 정할 수 있어요.</div>` };
   }
-  const bk = bkGet(), every = bk.every ?? 30, pin = pinGet();
+  const bk = bkGet(), every = bk.every ?? 30;
   const body = `<div class="sec">예산 · 기록</div><div class="card tight">
       ${srow('chart', '묶음 예산', 'planPage', {}, planGet() ? `${mShort(planGet().from)}부터` : '없음', '생활비·여가·쇼핑으로 나눈 예산')}
       ${planGet() ? '' : srow('wallet', '한 달 예산', 'setBudget', {}, +S.settings.budget ? `${man(S.settings.budget)}원` : '정하지 않음', '홈에 오늘 쓸 수 있는 돈이 보여요')}
@@ -103,7 +103,6 @@ function vSet() {
       ${srow('file', '구글 시트 CSV 가져오기', 'importCsv', {}, '', '셀가계부 시트 양식')}
       ${srow('archive', '오래된 거래 정리', 'closeMenu', {}, '', '달별 요약만 남기고 지우기')}</div>
     <div class="sec">앱</div><div class="card tight">
-      ${srow('lock', '앱 잠금', 'pinMenu', {}, pin ? (bioGet() ? 'PIN + Face ID' : 'PIN') : '끔')}
       ${srow('theme', '화면 테마', 'theme', {}, { auto: '휴대폰 설정 따라감', light: '밝게', dark: '어둡게' }[themePref()])}
       ${srow('help', '도움말', 'help')}</div>
     <div class="sec">기준</div><div class="card tight">

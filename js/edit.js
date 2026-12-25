@@ -473,33 +473,6 @@ const fv = id => $('#' + id)?.value ?? '';
 ACT.setStartOk = () => { const v = fv('stIn'); if (!isDate(v)) return toast('날짜를 확인하세요'); closeSheet(); commit(() => { S.settings = { ...S.settings, start: v, u: now() }; }); };
 ACT.setIsa = () => keypad({ ref: 'ISA', title: '연 납입 한도', init: String(S.settings.isaLimit), ok: v => commit(() => { S.settings = { ...S.settings, isaLimit: Math.abs(v), u: now() }; }) });
 
-/* ---------- 잠금 ---------- */
-ACT.pinMenu = async () => {
-  if (!pinGet()) return showLock('set');
-  const bio = await bioAvailable();
-  openSheet(`${bh('앱 잠금', bioGet() ? 'PIN + Face ID' : 'PIN')}<div class="acts">
-    ${bio ? `<button class="btn big${bioGet() ? '' : ' pri'}"${at('bioToggle')}>${bioGet() ? 'Face ID 끄기' : 'Face ID 켜기'}</button>` : ''}
-    <button class="btn big"${at('lockAfter')}>다시 잠그기: ${LA_LBL[lockAfter()]}</button>
-    <button class="btn big"${at('pinChange')}>PIN 변경</button><button class="btn big dan"${at('pinOff')}>잠금 끄기</button></div>
-    ${bio ? '' : '<div class="hint">이 기기에서는 Face ID를 쓸 수 없어요.</div>'}`);
-};
-ACT.bioToggle = async () => {
-  closeSheet();
-  if (bioGet()) { localStorage.removeItem(BIOK); render(); return toast('Face ID를 껐어요'); }
-  try { await bioEnroll(); render(); toast('Face ID를 켰어요'); } catch (e) { toast('Face ID를 켜지 못했어요'); }
-};
-ACT.bioUnlock = () => bioUnlock(true);
-ACT.lockAfter = () => { const o = ['0', '1', '5', '30', 'launch'], nx = o[(o.indexOf(lockAfter()) + 1) % o.length]; try { localStorage.setItem(LAK, nx); } catch (e) { } ACT.pinMenu(); toast(`다른 앱에 갔다 오면: ${LA_LBL[nx]} 잠금`); };
-ACT.pinChange = () => { closeSheet(); LK.change = true; showLock('off'); };
-ACT.pinOff = () => { closeSheet(); LK.change = false; showLock('off'); };
-ACT.pinKey = d => pinKey(d.k);
-ACT.pinCancel = () => { LK.change = false; hideLock(); render(); };
-ACT.pinForgot = () => {
-  $('#lock').innerHTML = `<div class="lk msg"><div class="lt">PIN을 잊었나요?</div><div class="lm" style="color:var(--ink2);line-height:1.7">PIN은 이 기기에만 있어서 찾을 수 없어요.<br>잠금을 풀려면 이 기기의 가계부를 지워야 해요.<br>백업 파일이 있으면 지운 뒤 불러오세요.</div>
-    <button class="bigbtn dan"${at('pinWipe')}>가계부 지우고 잠금 풀기</button><button class="bigbtn ghost"${at('pinBack')}>돌아가기</button></div>`;
-};
-ACT.pinBack = () => drawLock();
-ACT.pinWipe = () => { try { localStorage.removeItem(KEY); localStorage.removeItem(PINK); localStorage.removeItem(BIOK); } catch (e) { } location.reload(); };
 
 /* ---------- 투자 평가 입력 (예수금 + 평가금 = 예탁자산) · 환율 ---------- */
 function valSheet(id, m) {

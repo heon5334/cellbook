@@ -1,5 +1,5 @@
 'use strict';
-// 부가 기능: 카테고리 추정, 백업 알림, 미분류 정리, 잠금, 도움말, 설정 창
+// 부가 기능: 카테고리 추정, 백업 알림, 미분류 정리, 도움말, 설정 창
 /* ---------- 카테고리 추정 (같은 메모의 예전 기록 → 키워드) ---------- */
 // 지난 여행 때의 기록은 평소 입력의 본보기로 쓰지 않음 (여행 중·직후 3일은 씀)
 const oldTrip = x => /여행/.test(x.cat || '') && dayGap(x.date, TODAY()) > 3;
@@ -116,88 +116,7 @@ function uncatSheet(i) {
     <div class="chips">${S.cats.filter(c => c.k === kind).map(c => `<button class="chip${c.n === g ? ' on' : ''}"${at('uncatSet', { i, v: c.n })}>${catLbl(c.n)}</button>`).join('')}</div>`);
 }
 
-/* ---------- 앱 잠금 (PIN + Face ID) ---------- */
-const PINK = KEY + '.pin', BIOK = KEY + '.bio';
-const pinGet = () => { try { return JSON.parse(localStorage.getItem(PINK) || 'null'); } catch (e) { return null; } };
-const bioGet = () => { try { return localStorage.getItem(BIOK) || ''; } catch (e) { return ''; } };
-async function pinHash(pin, salt) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ':' + pin)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
-// Face ID: 아이폰 패스키(WebAuthn)로 기기에서 본인 확인만 받는다. 서버 없음.
-const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
 const unb64 = x => Uint8Array.from(atob(x), c => c.charCodeAt(0));
-async function bioAvailable() { try { return !!(window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); } catch (e) { return false; } }
-async function bioEnroll() {
-  const cred = await navigator.credentials.create({ publicKey: {
-    challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { name: '셀가계부' },
-    user: { id: crypto.getRandomValues(new Uint8Array(16)), name: '셀가계부', displayName: '셀가계부 잠금' },
-    pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
-    authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },
-    timeout: 60000, attestation: 'none' } });
-  localStorage.setItem(BIOK, b64(cred.rawId));
-}
-async function bioCheck() {
-  const id = bioGet(); if (!id) return false;
-  const a = await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)),
-    allowCredentials: [{ type: 'public-key', id: unb64(id), transports: ['internal'] }], userVerification: 'required', timeout: 60000 } });
-  return !!(new Uint8Array(a.response.authenticatorData)[32] & 0x04); // UV 플래그: Face ID(또는 기기 암호)로 확인됨
-}
-const LAK = KEY + '.lockAfter', LA_LBL = { 0: '바로', 1: '1분 뒤', 5: '5분 뒤', 30: '30분 뒤', launch: '앱을 켤 때만' };
-const lockAfter = () => { try { return localStorage.getItem(LAK) || '1'; } catch (e) { return '1'; } };
-const LK = { buf: '', mode: '', first: '', fails: 0, until: 0, hiddenAt: 0, busy: false, change: false };
-function showLock(mode) {
-  LK.mode = mode; LK.buf = ''; const r = $('#lock'); if (!r) return; r.classList.add('on'); drawLock();
-  if (mode === 'unlock' && bioGet()) setTimeout(() => bioUnlock(false), 250);
-}
-function hideLock() { const r = $('#lock'); if (r) { r.classList.remove('on'); r.innerHTML = ''; } LK.buf = ''; LK.mode = ''; }
-function drawLock(msg = '') {
-  const title = { unlock: 'PIN 입력', set: '새 PIN 4자리', set2: '한 번 더 입력', off: '현재 PIN 입력' }[LK.mode];
-  $('#lock').innerHTML = `<div class="lk"><div class="ltop"><div class="logo">${LOGO}</div><div class="lt">${title}</div>
-    <div class="ld">${[0, 1, 2, 3].map(() => '<i></i>').join('')}</div><div class="lm"></div></div>
-    <div class="lp">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map(k => k ? `<button${at('pinKey', { k })}>${k}</button>` : '<span></span>').join('')}</div>
-    <div class="lbot">${LK.mode === 'unlock' && bioGet() ? `<button class="lbio"${at('bioUnlock')}>${ico('face', 18)}Face ID</button>` : ''}
-    ${LK.mode === 'unlock' ? `<button class="lf"${at('pinForgot')}>PIN을 잊었어요</button>` : `<button class="lf"${at('pinCancel')}>취소</button>`}</div></div>`;
-  lockDots(msg);
-}
-// 숫자를 누를 때는 동그라미와 안내만 바꾼다 (화면 전체를 다시 그리지 않아 빠름)
-function lockDots(msg = '') {
-  const r = $('#lock'); if (!r) return;
-  r.querySelectorAll('.ld i').forEach((el, i) => el.classList.toggle('on', i < LK.buf.length));
-  const m = r.querySelector('.lm'); if (m) m.textContent = msg;
-}
-async function bioUnlock(manual) {
-  try { if (await bioCheck()) { LK.fails = 0; hideLock(); } }
-  catch (e) { if (manual) lockDots('Face ID를 쓸 수 없어요. PIN을 입력하세요'); }
-}
-async function pinKey(k) {
-  if (LK.busy) return;
-  if (Date.now() < LK.until) return lockDots(`${Math.ceil((LK.until - Date.now()) / 1000)}초 뒤에 다시 시도하세요`);
-  if (k === '⌫') { LK.buf = LK.buf.slice(0, -1); return lockDots(); }
-  if (LK.buf.length >= 4) return;
-  LK.buf += k; lockDots();
-  if (LK.buf.length < 4) return;
-  const pin = LK.buf; LK.busy = true;
-  try {
-    if (LK.mode === 'set') { LK.first = pin; LK.mode = 'set2'; LK.buf = ''; return drawLock(); }
-    if (LK.mode === 'set2') {
-      if (pin !== LK.first) { LK.mode = 'set'; LK.buf = ''; return drawLock('두 번 입력한 PIN이 달라요'); }
-      const salt = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('');
-      localStorage.setItem(PINK, JSON.stringify({ salt, h: await pinHash(pin, salt) }));
-      hideLock(); toast('앱 잠금을 켰어요');
-      if (!bioGet() && await bioAvailable()) openSheet(`${bh('Face ID도 쓸까요?')}<div class="hint top">잠금 화면에서 Face ID로 바로 열 수 있어요. 안 되면 PIN으로 열면 돼요.</div>
-        <div class="row2" style="margin-top:12px"><button class="btn" style="height:46px"${at('close')}>나중에</button><button class="btn pri" style="height:46px"${at('bioToggle')}>Face ID 켜기</button></div>`);
-      return;
-    }
-    const p = pinGet();
-    if (!p || await pinHash(pin, p.salt) !== p.h) {
-      LK.fails++; LK.buf = '';
-      if (LK.fails >= 5) { LK.fails = 0; LK.until = Date.now() + 30000; return lockDots('5번 틀려서 30초 동안 잠겨요'); }
-      return lockDots('PIN이 맞지 않아요');
-    }
-    LK.fails = 0;
-    if (LK.mode === 'off' && LK.change) { LK.change = false; LK.mode = 'set'; LK.buf = ''; return drawLock(); }
-    if (LK.mode === 'off') { localStorage.removeItem(PINK); localStorage.removeItem(BIOK); hideLock(); return toast('앱 잠금을 껐어요'); }
-    hideLock();
-  } finally { LK.busy = false; }
-}
 /* ---------- 처음 안내 · 도움말 ---------- */
 const HELP = [
   { t: '처음 설정', p: ['자산 탭에서 계좌를 추가하고 시작일 기준 잔액을 입력하세요. 카드는 결제 전 금액을 마이너스로 입력해요.', '설정에서 한 달 예산을 정하면 홈에 오늘 쓸 수 있는 돈이 보여요.'] },
@@ -212,7 +131,6 @@ const HELP = [
   { t: '투자', p: ['투자 계좌는 달마다 말일의 예수금(현금)과 평가금(유가증권)을 넣으면 그 합을 예탁자산으로 보고 수익과 수익률을 계산해요. 넣을 때가 되면 홈의 "확인할 것"에 떠요.', '넣고 뺀 돈은 수익이 아니라 원금의 증감으로 봐요. 수익 = 예탁자산 − (시작 자산 + 넣은 돈 − 뺀 돈). 수익률은 증권사 기간별 수익률처럼 넣은 돈을 날짜로 가중해 계산해요(10/20에 넣은 돈은 31일 중 12일만큼). 투자 계좌로 보낸 돈은 꼭 "이동"으로 기록하세요.', '설정 → 투자 집계 시작일은 가계부 시작일과 따로 정할 수 있어요. 투자 계좌의 시작 자산은 이날 기준이에요.', '해외 주식 계좌는 계좌 설정에서 통화를 달러로 정하면 예수금·평가금을 달러로 넣고, 넣은 돈은 그날 환율로 달러로 바꿔 수익을 달러 기준으로 계산해요. 자산 탭과 계좌 화면 위의 ₩/$ 버튼으로 원화·외화 표시를 바꿔요.'] },
   { t: '외화 · 하나머니 같은 지갑', p: ['충전식이나 입출금 계좌 설정에서 통화를 추가하면 그 계좌 안에 외화 잔액이 생겨요. 환전은 입력창에 "하나머니 환전 100달러"처럼 적으면 돼요(원화 금액을 같이 적으면 그 금액, 아니면 지금 환율). 위 미리보기에서 외화·원화·환율·방향을 눌러 고친 뒤 보내요.', '외화로 쓴 돈은 "claude 20달러"처럼 적어요. 외화가 모자라면 원화에서 모자란 만큼 자동 환전하고, 원화도 모자라면 충전 계좌에서 가져와요. 세 기록은 함께 묶여 보여요.', '정기 결제에서 통화를 고르면 외화 자동결제가 돼요. 결제일에 그날 환율로 원화로 바꿔 통계에 잡혀요.', '계좌 화면의 외화 카드에서 "외화 지갑"을 열면 통화별로 실제 잔액을 맞추고, 환전과 외화가 오간 기록을 전체 기간으로 볼 수 있어요.', '환율은 앱을 열 때 하루 한 번 자동으로 받아오고(인터넷이 없으면 다음에), 자산 탭에서 직접 새로고침할 수도 있어요. 환전마다 환율이 남고, 통화별 평균 매입 환율과 지금 환율의 차이가 환차손익이에요.'] },
   { t: '백업 · 기기 변경', p: ['데이터는 이 기기에만 저장돼요. 설정 → 백업 파일 저장으로 가끔 저장해 두세요. 암호를 걸면 그 암호 없이는 열 수 없어요.', '새 기기에서는 첫 화면의 "백업 파일 불러오기"로 옮길 수 있어요.', '아이폰은 홈 화면에 추가한 앱으로만 쓰세요. Safari와 저장 공간이 따로예요.'] },
-  { t: '잠금', p: ['설정 → 앱 잠금에서 PIN 4자리와 Face ID를 켤 수 있어요. PIN을 잊으면 데이터를 지워야 하니 백업해 두세요.'] },
 ];
 function openHelp() {
   const r = $('#modal-root');
