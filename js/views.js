@@ -4,6 +4,8 @@
 /* ---------- 거래 한 줄 ---------- */
 const AUTOL = { rec: '정기', chg: '자동 충전', cb: '캐시백', int: '이자', dep: '자동 납입', matx: '만기', fxa: '자동 환전' };
 const accS = id => esc(accName(id));
+// 결제에 딸린 자동 기록을 한 줄로 줄여 쓰기
+const kidS = r => r.auto === 'cb' ? `캐시백 +${fmt(r.amt)}` : `${r.auto === 'chg' ? '충전' : AUTOL[r.auto] || '자동'} ${fmt(r.amt)}`;
 function txRow(r, o = {}) {
   const ctx = o.acct, tags = (r.tags || []).map(g => `<span class="tag">#${esc(g)}</span>`).join('');
   const badge = r.auto ? `<span class="auto">${AUTOL[r.auto]}</span>` : '';
@@ -33,6 +35,7 @@ function txRow(r, o = {}) {
     if (r.type === 'out' && !r.auto && !r.cur) { const rf = refundMap()[r.id]; if (rf) sub = `<small>실지출 ${fmt(Math.max(0, r.amt - rf))}</small>`; }
     if (isLinkedIn(r)) sub = '<small class="lkd">정산 연결</small>';
   }
+  if (o.kids?.length) m2.push(`<span class="kid">${o.kids.map(kidS).join(' · ')}</span>`);
   return `<button class="tx${U.flash === r.id ? ' new' : ''}${r.auto ? ' isauto' : ''}${o.child ? ' child' : ''}"${at('tx', { id: r.id })}>${ic}<span class="mid"><span class="m1">${esc(m1)}${badge}</span><span class="m2">${m2.join(' · ')}${tags}</span></span><span class="am">${amt}${sub}</span></button>`;
 }
 // 날짜별로 묶기 (최근 날짜가 위). 자동 환전·충전·캐시백은 그 결제 아래에 붙여서
@@ -46,8 +49,8 @@ function dayGroups(rows, o = {}) {
       if (o.acct) { const fd = r.cur ? fdelta(r, o.acct) : 0, d = r.cur ? (fd > 0 ? Math.abs(r.amt) : -Math.abs(r.amt)) : delta(r, o.acct); if (d < 0) out -= d; else inn += d; }
       else if (r.type === 'out') out += netOut(r); else if (r.type === 'in' && !isLinkedIn(r)) inn += r.amt;
     }
-    let top = '';
-    const body = grp.map(r => { const child = !!r.grp && r.grp !== r.id && top === r.grp; if (!child) top = r.id; return txRow(r, { ...o, child }); }).join('');
+    let top = ''; const ids = new Set(grp.map(r => r.id)), isKid = r => !o.acct && !!r.grp && r.grp !== r.id && ids.has(r.grp); // 계좌 화면에서는 잔액을 맞춰 보게 모두 펼침
+    const body = grp.filter(r => !isKid(r)).map(r => { const child = !!r.grp && r.grp !== r.id && top === r.grp; if (!child) top = r.id; return txRow(r, { ...o, child, kids: o.acct ? null : grp.filter(x => isKid(x) && x.grp === r.id) }); }).join('');
     h += `<div class="day" data-d="${cur}"><span>${dayLbl(cur)}</span><span>${inn ? `<b class="pos">+${fmt(inn)}</b>` : ''}${out ? `<b>-${fmt(out)}</b>` : ''}</span></div><div class="card tight">${body}</div>`;
     grp = [];
   };
@@ -120,7 +123,7 @@ function vHome() {
   const m = ym(T), st = mstats(m), tot = groups(T).total;
   const PI = planOn(m) ? planInfo(m) : null;
   const body = (PI ? planHero(PI) : heroCard()) + `<div class="trio">
-      <button class="c"${at('tab', { v: 'stats' })}><div class="l">${+m.slice(5)}월 지출</div><div class="v">${man(st.exp)}</div></button>
+      <button class="c"${at('tab', { v: 'stats' })}><div class="l">${+m.slice(5)}월 여윳돈</div><div class="v ${planSum(m).free < 0 ? 'neg' : ''}">${planSum(m).free < 0 ? '-' : ''}${man(Math.abs(planSum(m).free))}</div></button>
       <button class="c"${at('tab', { v: 'stats' })}><div class="l">${+m.slice(5)}월 수입</div><div class="v pos">${man(st.inc)}</div></button>
       <button class="c"${at('tab', { v: 'assets' })}><div class="l">총자산</div><div class="v">${man(tot)}</div></button></div>`
     + (planGet() ? planCard(PI || planInfo(planGet().from)) + payCard() : '') + todoCard() + recapCard() + (planGet() ? goalCard() : budgetCard()) + homeAccts();
@@ -158,20 +161,25 @@ function vList() {
   }
   const lim = U.more ? 2000 : 300;
   const body = (chips.length ? `<div class="fchips">${chips.join('')}${chips.length > 1 ? `<button class="lnk"${at('fltReset')}>모두 지우기</button>` : ''}</div>` : '')
-    + `<div class="sum3"><span>수입 <b class="pos">${fmt(inn)}</b></span><span>지출 <b>${fmt(out)}</b></span><span class="mut">${rows.length}건</span></div>`
+    + `<div class="sum3"><span>수입 <b class="pos">${fmt(inn)}</b></span><span>지출 <b>${fmt(out)}</b></span><span class="mut">${(() => { const ids = new Set(rows.map(r => r.id)); return U.acct ? rows.length : rows.filter(r => !(r.grp && r.grp !== r.id && ids.has(r.grp))).length; })()}건</span></div>`
     + (rows.length ? dayGroups(rows.slice(0, lim), { acct: U.acct }) + (rows.length > lim ? `<button class="more card"${at('moreRows')}>${rows.length - lim}건 더 보기</button>` : '')
       : `<div class="card empty sm"><b>${searching || fltOn() ? '찾는 기록이 없어요' : `${mShort(U.month)} 기록이 없어요`}</b></div>`);
   return { hdr, body, qe: true, after: () => { if (U.flash) setTimeout(() => { U.flash = null; }, 1200); } };
 }
 
 /* ---------- 통계 ---------- */
+// 보는 기간: 한 달(U.sm, 비면 이번 달) 또는 직접 고른 기간(U.sr)
 function statRange() {
   const T = TODAY(), cm = ym(T);
-  if (U.sp === 'prev') { const pm = addM(cm, -1); return { s: mRange(pm)[0], e: mRange(pm)[1], l: mLabel(pm), m: pm }; }
-  if (U.sp === '3m') return { s: mRange(addM(cm, -2))[0], e: T, l: '최근 3개월' };
-  if (U.sp === 'custom' && U.sr && isDate(U.sr.s) && isDate(U.sr.e)) { const [s, e] = U.sr.s <= U.sr.e ? [U.sr.s, U.sr.e] : [U.sr.e, U.sr.s]; return { s, e, l: `${dLabel(s)} ~ ${dLabel(e)}` }; }
-  if (U.sp === 'mon' && U.month) return { s: mRange(U.month)[0], e: endOf(U.month), l: mLabel(U.month), m: U.month };
-  return { s: mRange(cm)[0], e: T, l: '이번 달', m: cm };
+  if (U.sp === 'custom' && U.sr && isDate(U.sr.s) && isDate(U.sr.e)) { const [s, e] = U.sr.s <= U.sr.e ? [U.sr.s, U.sr.e] : [U.sr.e, U.sr.s]; return { s, e, l: `${dLabel(s)}~${dLabel(e)}` }; }
+  const m = U.sm && U.sm < cm ? U.sm : cm; return { s: mRange(m)[0], e: endOf(m), l: mShort(m), m };
+}
+const statMin = () => [ym(S.settings.start), ...Object.keys(S.arch || {}).filter(archOf)].sort()[0]; // 볼 수 있는 가장 이른 달
+// 달평균: 하루도 빠짐없이 기록된 지난달들만 (가계부를 시작한 달과 이번 달은 빼고, 최근 12달)
+function fullMonths() {
+  const st = S.settings.start, out = []; let m = addM(ym(TODAY()), -1);
+  for (let g = 0; g < 12 && m >= statMin(); g++, m = addM(m, -1)) if (archOf(m) || mRange(m)[0] >= st) out.push(m);
+  return out;
 }
 const PAL = ['#2E8B57', '#2F6FDB', '#D2692F', '#7A4FB0', '#1B8A8F', '#B7791F', '#C2416B', '#9A6232', '#5C6BC0', '#6B7785'];
 function catColors(keys) {
@@ -179,34 +187,45 @@ function catColors(keys) {
   for (const k of keys) { let c = catIcon(k, 'exp').c; if (used.has(c) || k === '미분류') c = PAL.find(x => !used.has(x)) || '#9AA5B1'; used.add(c); out[k] = c; }
   return out;
 }
-function donut(parts, total) {
-  const R = 46, C = 2 * Math.PI * R; let off = 0;
-  const segs = parts.map(([, v, c]) => { const len = v / total * C; const s = `<circle r="${R}" cx="60" cy="60" fill="none" stroke="${c}" stroke-width="18" stroke-dasharray="${Math.max(0, len - 1.5).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"/>`; off += len; return s; });
-  return `<svg viewBox="0 0 120 120" class="dn" aria-hidden="true"><g transform="rotate(-90 60 60)"><circle r="${R}" cx="60" cy="60" fill="none" stroke="var(--track)" stroke-width="18"/>${segs.join('')}</g></svg>`;
+// 비교표 + 달별 막대
+function statCompare(R, st) {
+  const T = TODAY(), cm = ym(T), tr = (l, xs, sg) => `<div class="cr"><span>${l}</span>${xs.map((v, i) => `<span class="${i ? '' : 'me '}${sg && v != null ? (v < 0 ? 'neg' : 'pos') : ''}">${v == null ? '-' : sg ? sgn(v) : fmt(v)}</span>`).join('')}</div>`;
+  if (!R.m) {
+    const n = dayGap(R.s, R.e) + 1, pv = rstats(addD(R.s, -n), addD(R.s, -1));
+    return `<div class="card ssum2"><div class="ctb c2"><div class="cr h"><span></span><span class="me">고른 기간</span><span>앞 ${n}일</span></div>${tr('지출', [st.exp, pv.exp])}${tr('수입', [st.inc, pv.inc])}${tr('남은 돈', [st.net, pv.net], 1)}${tr('하루 지출', [st.exp / n, pv.exp / n])}</div></div>`;
+  }
+  const pm = addM(R.m, -1), has = m => m >= statMin(), fm = fullMonths(), A1 = planSum(R.m), B1 = has(pm) ? planSum(pm) : null;
+  const av = k => fm.length ? fm.reduce((s, m) => s + planSum(m)[k], 0) / fm.length : null, row = k => [A1[k], B1 ? B1[k] : null, av(k)];
+  let cmp = '';
+  if (R.m === cm && B1) { const pe = `${pm}-${pad2(Math.min(+T.slice(8), lastDay(pm)))}`, d = st.exp - rstats(mRange(pm)[0], pe).exp; if (pe >= S.settings.start) cmp = `지난달 ${+T.slice(8)}일까지보다 <b class="${d > 0 ? 'neg' : 'pos'}">${fmt(Math.abs(d))}원 ${d > 0 ? '더' : '덜'}</b> 썼어요`; }
+  else if (fm.length > 1) { const d = A1.exp - av('exp'); cmp = `달평균보다 <b class="${d > 0 ? 'neg' : 'pos'}">${fmt(Math.abs(d))}원 ${d > 0 ? '더' : '덜'}</b> 썼어요`; }
+  const ms = []; for (let i = 5; i >= 0; i--) { const m = addM(cm, -i); if (has(m)) ms.push(m); } if (!ms.includes(R.m)) ms.unshift(R.m);
+  const D = ms.map(m => mstats(m)), mx = Math.max(1, ...D.flatMap(x => [x.exp, x.inc]));
+  const bars = ms.length > 1 ? `<div class="bars two">${ms.map((m, i) => `<button class="bc${R.m === m ? ' on' : ''}"${at('statMon', { m })} aria-label="${mShort(m)} 지출 ${fmt(D[i].exp)}원 수입 ${fmt(D[i].inc)}원"><span class="b2"><i class="o" style="height:${D[i].exp / mx * 100}%"></i><i class="n" style="height:${D[i].inc / mx * 100}%"></i></span><span class="bl">${mShort(m)}</span></button>`).join('')}</div><div class="blg"><span><i class="o"></i>지출</span><span><i class="n"></i>수입</span><span class="r">막대를 누르면 그 달로</span></div>` : '';
+  return `<div class="card ssum2"><div class="ctb"><div class="cr h"><span></span><span class="me">${mShort(R.m)}</span><span>${mShort(pm)}</span><span>달평균${fm.length ? `<small>${fm.length}달</small>` : ''}</span></div>${tr('지출', row('exp'))}${tr('수입', row('inc'))}${tr('저축', row('save'))}${tr('여윳돈', row('free'), 1)}</div>
+    ${cmp ? `<div class="cmpl">${cmp}</div>` : ''}${bars}</div>`;
+}
+// 예산 대비 (새 예산 시작 전 달은 새 예산 기준으로 비춰 봄)
+function statPlan(m) {
+  const p = planGet(); if (!p) return ''; const I = planInfo(m);
+  return `<div class="card"><div class="ct">예산 대비<span class="r">${planOn(m) ? `${fmt(I.spent)} / ${fmt(I.B)}원` : '새 예산 기준으로 보면'}</span></div>${I.groups.map(x => `<div class="bg"><div><b>${esc(x.g.n)}</b>${lvTag(x.lv)}<span>${fmt(x.v)} / ${fmt(x.av)}</span></div>${pbar(x.av > 0 ? x.v / x.av * 100 : x.v ? 100 : 0, x.lv)}</div>`).join('')}</div>`;
+}
+// 요일별 하루 평균 지출
+function statDow(R, st) {
+  const T = TODAY(), s = R.s < S.settings.start ? S.settings.start : R.s, e = R.e < T ? R.e : T; if (e < s || dayGap(s, e) < 6 || !Object.keys(st.days).length) return '';
+  const sum = Array(7).fill(0), n = Array(7).fill(0); for (let d = s, g = 0; d <= e && g < 1200; d = addD(d, 1), g++) { const w = (new Date(d + 'T00:00').getDay() + 6) % 7; n[w]++; sum[w] += st.days[d] || 0; }
+  const av = sum.map((v, i) => n[i] ? v / n[i] : 0), mx = Math.max(...av), k = av.indexOf(mx);
+  return `<div class="card"><div class="ct">요일별 하루 평균<span class="r">${'월화수목금토일'[k]}요일에 가장 많이 써요</span></div><div class="bars dow">${av.map((v, i) => `<div class="bc${i === k ? ' on' : ''}"><span class="bv">${man(v)}</span><span class="b2"><i class="o" style="height:${v / mx * 100}%"></i></span><span class="bl">${'월화수목금토일'[i]}</span></div>`).join('')}</div></div>`;
 }
 function vStats() {
-  const hdr = `<div class="t">통계</div><div class="sp"></div>`;
-  if (!S.accounts.length) return { hdr, body: noAccounts() };
-  const R = statRange(), st = rstats(R.s, R.e), T = TODAY();
-  const days = Math.max(1, dayGap(R.s, R.e < T ? R.e : T) + 1);
-  // 비교: 이번 달은 지난달 같은 날까지, 나머지는 바로 앞 같은 길이
-  let cmpL = '', ps, pe;
-  if (U.sp === 'month' || !U.sp) { const pm = addM(ym(T), -1); ps = mRange(pm)[0]; pe = `${pm}-${pad2(Math.min(+T.slice(8), lastDay(pm)))}`; cmpL = '지난달 이맘때보다'; }
-  else if (R.m) { const pm = addM(R.m, -1); [ps, pe] = mRange(pm); cmpL = `${mShort(pm)}보다`; }
-  else { const n = dayGap(R.s, R.e) + 1; ps = addD(R.s, -n); pe = addD(R.s, -1); cmpL = '앞 기간보다'; }
-  const pv = rstats(ps, pe), d = st.exp - pv.exp;
-  const seg = [['month', '이번 달'], ['prev', '지난달'], ['3m', '3개월'], ['custom', '직접']].map(([k, l]) => `<button class="${(U.sp === k || (k === 'month' && U.sp === 'mon')) ? 'on' : ''}"${at('statP', { v: k })}>${l}</button>`).join('');
-  const custom = U.sp === 'custom' ? `<div class="row2 dr"><input type="date" class="inp" data-i="sr" data-k="s" value="${esc(U.sr?.s || mRange(ym(T))[0])}" aria-label="시작일"><span>~</span><input type="date" class="inp" data-i="sr" data-k="e" value="${esc(U.sr?.e || T)}" aria-label="종료일"></div>` : '';
-  const cs = Object.entries(st.cats).sort((a, b) => b[1] - a[1]), col = catColors(cs.map(x => x[0]));
-  const parts = cs.slice(0, 5).map(([k, v]) => [k, v, col[k]]); const rest = cs.slice(5).reduce((x, y) => x + y[1], 0); if (rest) parts.push(['그 밖', rest, '#9AA5B1']);
-  const summary = `<div class="card ssum"><div class="l">${esc(R.l)} 지출</div><div class="big">${won(st.exp)}</div>
-    <div class="kv"><span>하루 평균 <b>${fmt(st.exp / days)}원</b></span><span>수입 <b class="pos">${fmt(st.inc)}원</b></span></div>
-    ${pv.exp || st.exp ? `<div class="cmp ${d > 0 ? 'bad' : 'good'}">${cmpL} <b>${fmt(Math.abs(d))}원 ${d > 0 ? '더' : '덜'}</b> 썼어요</div>` : ''}
-    ${st.refund ? `<div class="kv mut">정산·환불 ${fmt(st.refund)}원은 지출에서 뺐어요</div>` : ''}</div>`;
-  const chart = cs.length ? `<div class="card"><div class="ct">어디에 썼나</div><div class="donut">${donut(parts, st.exp)}<div class="lg">${parts.map(([k, v, c]) => `<div><i style="background:${c}"></i>${esc(k)}<span>${pct(v, st.exp)}%</span></div>`).join('')}</div></div></div>` : '';
-  const isMon = !!R.m;
-  const catList = cs.length ? `<div class="card"><div class="ct">카테고리<span class="r">눌러서 태그별 보기</span></div>${cs.map(([k, v]) => {
-    const c = catOf(k), b = isMon && +c?.b ? +c.b : 0, open = U.open[k], tg = Object.entries(st.catTags[k] || {}).sort((x, y) => y[1] - x[1]), tsum = tg.reduce((x, y) => x + y[1], 0);
+  if (!S.accounts.length) return { hdr: `<div class="t">통계</div>`, body: noAccounts() };
+  const R = statRange(), st = R.m ? mstats(R.m) : rstats(R.s, R.e), cm = ym(TODAY());
+  const nav = R.m ? `<div class="mo"><button class="ar${R.m <= statMin() ? ' off' : ''}"${at('statGo', { k: -1 })} aria-label="이전 달">${ico('prev', 18)}</button><span>${R.m.slice(0, 4) === cm.slice(0, 4) ? mShort(R.m) : mLabel(R.m)}</span><button class="ar${R.m >= cm ? ' off' : ''}"${at('statGo', { k: 1 })} aria-label="다음 달">${ico('next', 18)}</button></div>`
+    : `<button class="fchip"${at('statMon', { m: cm })} aria-label="기간 풀기">${R.l}${ico('close', 13)}</button>`;
+  const hdr = `${nav}<div class="sp"></div>${ib('statCal', 'cal', '기간 직접 고르기', {}, R.m ? '' : 'on')}`;
+  const cs = Object.entries(st.cats).sort((a, b) => b[1] - a[1]), col = catColors(cs.map(x => x[0])), isMon = !!R.m;
+  const catList = cs.length ? `<div class="card"><div class="ct">카테고리<span class="r">눌러서 태그별 보기</span></div><div class="stk2" aria-hidden="true">${cs.map(([k, v]) => `<i style="width:${v / st.exp * 100}%;background:${col[k]}"></i>`).join('')}</div>${cs.map(([k, v]) => {
+    const c = catOf(k), b = isMon && !planGet() && +c?.b ? +c.b : 0, open = U.open[k], tg = Object.entries(st.catTags[k] || {}).sort((x, y) => y[1] - x[1]), tsum = tg.reduce((x, y) => x + y[1], 0);
     return `<button class="crow"${at('catOpen', { k })}>${ciHTML(k, 'exp')}<span class="cn">${esc(k)}${b ? `<small class="${v > b ? 'neg' : ''}">예산 ${man(b)} 중 ${pct(v, b)}%</small>` : ''}</span><span class="v">${fmt(v)}</span><span class="p">${pct(v, st.exp)}%</span></button>`
       + (open ? `<div class="sub">${tg.map(([g, x]) => `<button class="trow"${at('goList', { tag: g, cat: k, m: R.m || '' })}>#${esc(g)}<span class="v">${fmt(x)}</span><span class="p">${pct(x, v)}%</span></button>`).join('')}
         ${v - tsum > 0 && tg.length ? `<div class="trow mut">태그 없음<span class="v">${fmt(v - tsum)}</span><span class="p">${pct(v - tsum, v)}%</span></div>` : ''}${!tg.length ? '<div class="trow mut">태그를 단 기록이 없어요</div>' : ''}
@@ -218,11 +237,6 @@ function vStats() {
   const tagCard = tgs.length ? `<div class="card"><div class="ct">태그</div>${tgs.slice(0, 8).map(([g, v]) => `<button class="crow"${at('goList', { tag: g, m: R.m || '' })}><span class="ci tg">${ico('tag', 17)}</span><span class="cn">#${esc(g)}</span><span class="v">${fmt(v)}</span><span class="p">${pct(v, st.exp)}%</span></button>`).join('')}</div>` : '';
   const ic = Object.entries(st.incCats).sort((a, b) => b[1] - a[1]);
   const incCard = ic.length ? `<div class="card"><div class="ct">수입<span class="r">${fmt(st.inc)}원</span></div>${ic.map(([k, v]) => `<div class="crow">${ciHTML(k, 'inc')}<span class="cn">${esc(k)}</span><span class="v pos">${fmt(v)}</span><span class="p">${pct(v, st.inc)}%</span></div>`).join('')}</div>` : '';
-  // 최근 6개월 지출 추이 (막대)
-  const cm = ym(T), ms = []; for (let i = 5; i >= 0; i--) { const m = addM(cm, -i); if (mRange(m)[1] >= S.settings.start || archOf(m)) ms.push(m); }
-  const mv = ms.map(m => mstats(m).exp), mx = Math.max(...mv, +S.settings.budget || 0, 1), B = +S.settings.budget || 0;
-  const trend = ms.length > 1 ? `<div class="card"><div class="ct">달별 지출</div><div class="bars">${ms.map((m, i) => `<button class="bc${R.m === m ? ' on' : ''}"${at('statMon', { m })}><span class="bv">${man(mv[i])}</span><span class="bb"><i style="height:${mv[i] / mx * 100}%"></i></span><span class="bl">${mShort(m)}</span></button>`).join('')}
-    ${B ? `<span class="bline" style="bottom:calc(22px + ${B / mx} * (100% - 44px))"><em>예산</em></span>` : ''}</div></div>` : '';
-  return { hdr, body: `<div class="seg4">${seg}</div>${custom}${summary}${chart}${catList}${topCard}${tagCard}${incCard}${trend}` };
+  const ref = st.refund ? `<div class="note">정산·환불 ${fmt(st.refund)}원은 지출에서 뺐어요</div>` : '';
+  return { hdr, body: statCompare(R, st) + ref + (R.m ? statPlan(R.m) : '') + catList + statDow(R, st) + topCard + tagCard + incCard };
 }
-INP.sr = el => { U.sr = { ...(U.sr || { s: mRange(ym(TODAY()))[0], e: TODAY() }), [el.dataset.k]: el.value }; clearTimeout(INP.srT); INP.srT = setTimeout(render, 250); };

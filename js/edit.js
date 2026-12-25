@@ -395,9 +395,9 @@ const navPop = () => { if (NAV.pushed) { NAV.pushed = false; NAV.skip = true; tr
 function goTop() { const b = $('#body'); if (b) b.scrollTop = 0; }
 ACT.tab = d => {
   if (d.v === 'assets' && U.tab === 'assets' && U.detail) return ACT.back();
-  const same = U.tab === d.v; U.tab = d.v; U.detail = null; U.setTab = ''; U.more = false; navPop();
+  const same = U.tab === d.v, from = U.tab; U.tab = d.v; U.detail = null; U.setTab = ''; U.more = false; navPop();
   if (d.v === 'list' && !same && U.month < ym(S.settings.start)) U.month = ym(TODAY());
-  if (d.v === 'stats' && U.sp === 'mon') U.sp = 'month';
+  if (d.v === 'stats' && !same && from !== 'list') { U.sp = 'month'; U.sm = ''; } // 통계는 이번 달부터 (내역을 보고 돌아올 때는 보던 달 그대로)
   closeSheet(); render(); goTop();
 };
 ACT.mon = d => {
@@ -416,8 +416,15 @@ ACT.goList = d => {
   U.flt = { t: 'all', cats: d.cat ? [d.cat] : [], tag: d.tag || '' };
   U.month = d.m || ym(TODAY()); closeSheet(); render(); goTop();
 };
-ACT.statP = d => { U.sp = d.v; if (d.v === 'custom' && !U.sr) U.sr = { s: mRange(ym(TODAY()))[0], e: TODAY() }; render(); };
-ACT.statMon = d => { U.sp = d.m === ym(TODAY()) ? 'month' : 'mon'; U.month = d.m; render(); };
+ACT.statMon = d => { U.sp = 'month'; U.sm = d.m; render(); };
+ACT.statGo = d => { const m = addM(statRange().m || ym(TODAY()), +d.k); if (m > ym(TODAY())) return toast('아직 오지 않은 달이에요'); if (m < statMin()) return toast('더 이전 기록이 없어요'); U.sp = 'month'; U.sm = m; render(); goTop(); };
+ACT.statCal = () => {
+  const T = TODAY(), R = statRange(), q = [['최근 7일', addD(T, -6), T], ['최근 30일', addD(T, -29), T], ['최근 3개월', mRange(addM(ym(T), -2))[0], T], ['올해', `${T.slice(0, 4)}-01-01`, T]];
+  openSheet(`${bh('기간 직접 고르기')}<div class="chips">${q.map(([l, s, e]) => `<button class="chip"${at('statSet', { s, e })}>${l}</button>`).join('')}</div>
+    <div class="row2 dr mt"><input type="date" class="inp" id="srS" value="${R.s}" aria-label="시작일"><span>~</span><input type="date" class="inp" id="srE" value="${R.e}" aria-label="종료일"></div><button class="bigbtn"${at('statSet')}>보기</button>`);
+};
+ACT.statSet = d => { const s = d.s || fv('srS'), e = d.e || fv('srE'); if (!isDate(s) || !isDate(e)) return toast('날짜를 확인하세요'); U.sp = 'custom'; U.sr = { s, e }; closeSheet(); render(); goTop(); };
+ACT.showLow = () => { U.showLow = !U.showLow; render(); };
 ACT.catOpen = d => { U.open = { ...U.open, [d.k]: !U.open[d.k] }; render(); };
 ACT.showHidden = () => { U.showHidden = !U.showHidden; render(); };
 // 홈에 보일 계좌 고르기 (고른 순서대로 보임)
@@ -433,7 +440,7 @@ ACT.homeTog = d => { const sel = (S.settings.home || []).slice(), i = sel.indexO
 ACT.homeAuto = () => { commit(() => { S.settings = { ...S.settings, home: [], u: now() }; }, { silent: true }); render(); homePickSheet(); };
 ACT.curShow = () => { U.curShow = U.curShow === 'krw' ? 'fx' : 'krw'; render(); };
 ACT.recapClose = d => { U.recapSeen = d.m; render(); };
-ACT.recapMore = () => { U.tab = 'stats'; U.sp = 'prev'; render(); goTop(); };
+ACT.recapMore = () => { U.tab = 'stats'; U.sp = 'month'; U.sm = addM(ym(TODAY()), -1); render(); goTop(); };
 ACT.help = () => { closeSheet(); openHelp(); };
 ACT.gearClose = () => closeGear();
 ACT.undo = () => undo();

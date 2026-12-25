@@ -42,7 +42,8 @@ function vAssets() {
     ${parts.length ? `<div class="stk">${parts.map(([k, v]) => `<i style="width:${v / tp * 100}%;background:${GROUPS[k].c}"></i>`).join('')}</div>
     <div class="lgd">${parts.map(([k, v]) => `<span><i style="background:${GROUPS[k].c}"></i>${GROUPS[k].l} ${pct(v, tp)}%</span>`).join('')}</div>` : ''}</div>`;
   const GR = [[['bank'], '입출금'], [['card'], '카드'], [['prepaid'], '충전식'], [['saving', 'deposit'], '적금·예금'], [['invest'], '투자'], [['foreign'], '해외 자산']];
-  const vis = accts();
+  const low = a => !a.fav && (a.type === 'bank' || a.type === 'prepaid') && Math.abs(valueAt(a, T)) < 100, lows = accts().filter(low); // 잔액 없는 계좌는 접어 둠 (★ 계좌는 그대로)
+  const vis = accts().filter(a => !low(a));
   for (const [tys, l] of GR) {
     const xs = vis.filter(a => tys.includes(a.type)).sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0)); if (!xs.length) continue;
     const sum = xs.reduce((x, a) => x + valueAt(a, T), 0);
@@ -56,6 +57,7 @@ function vAssets() {
   if (fs.length) body += `<div class="card"><div class="ct">외화<span class="r">${S.fx.at ? `환율 ${dLabel(S.fx.at)} 기준${S.fx.at === T ? '' : ' · 오늘 것은 아직 못 받음'}` : '환율 직접 입력'}<button class="btn sm"${at('fxRefresh')}>새로고침</button></span></div>
     ${fs.map(([cur, e]) => `<div class="fxr">${fxLine(cur, e, e.now)}</div>`).join('')}
     <div class="note in">계좌마다의 외화는 그 계좌 화면에서, 매입 환율은 환전 기록이나 계좌 설정의 시작 외화 잔액에서 정해져요.</div></div>`;
+  if (lows.length) body += U.showLow ? `<div class="card acs"><div class="ct">잔액 없는 계좌<button class="r lnk"${at('showLow')}>접기</button></div>${lows.map(acctLine).join('')}</div>` : `<button class="more"${at('showLow')}>잔액 없는 계좌 ${lows.length}개 보기</button>`;
   const hid = S.accounts.filter(a => a.hidden);
   if (hid.length) body += U.showHidden ? `<div class="card acs"><div class="ct">숨긴 계좌<button class="r lnk"${at('showHidden')}>접기</button></div>${hid.map(acctLine).join('')}</div>` : `<button class="more"${at('showHidden')}>숨긴 계좌 ${hid.length}개 보기</button>`;
   body += `<button class="addrow"${at('acctNew')}>${ico('plus', 18)}계좌 추가</button>`;

@@ -74,7 +74,7 @@ function planInfo(m) {
   const daily = left ? Math.max(0, Math.floor((core - (dv - today)) / left)) : 0;
   return { p, m, groups, B, spent, rest: B - spent, left, daily, today, can: daily - today, outs: Object.entries(u.outs).sort((a, b) => b[1] - a[1]), arch: u.arch };
 }
-// 여윳돈 = 수입 − 전체 지출 − 저축(적금·예금·투자·비상금으로 옮긴 순금액)
+// 여윳돈 = 수입 − 전체 지출 − 저축(적금·예금·투자·비상금·외화로 옮긴 순금액)
 function planSum(m) {
   return MEMO['ps' + m] ??= (() => {
     const p = planGet(), st = mstats(m), am = archOf(m), [s, e] = mRange(m), T = TODAY(); let save = 0;
@@ -82,7 +82,8 @@ function planSum(m) {
     else {
       const set = new Set(S.accounts.filter(a => ['saving', 'deposit', 'invest', 'foreign'].includes(a.type) || a.id === p.goal?.acct).map(a => a.id));
       for (const r of led()) {
-        if (r.date > e || r.date > T) break; if (r.date < s || r.date < S.settings.start || r.type === 'adj' || r.type === 'fx') continue;
+        if (r.date > e || r.date > T) break; if (r.date < s || r.date < S.settings.start || r.type === 'adj') continue;
+        if (r.cur) { if (!set.has(r.acct) && r.type !== 'move') save += (r.type === 'fx' ? r.side !== 'sell' : r.type === 'in') ? r.amt : -r.amt; continue; } // 지갑 속 외화도 저축으로 봄: 사면 +, 팔거나 쓰면 −
         if (r.type !== 'move' && !inStats(A(r.acct))) continue;
         if (set.has(r.acct)) save += r.type === 'in' ? r.amt : -r.amt;
         if (r.type === 'move' && set.has(r.to)) save += r.amt;
@@ -189,13 +190,15 @@ ACT.qSub = () => {
 ACT.qSubPick = d => { closeSheet(); QE.ov = { ...QE.ov, sub: d.v }; qeRestore(SH.qsub || ''); };
 
 /* ---------- 예산 설정 파일 ---------- */
-// { app: 'cellbook-plan', plan: {…}, fix: [{ acct, iunit }] } — fix는 이자 단위(연 y / 월 m)만 바꿀 수 있음
+// { app: 'cellbook-plan', plan: {…}, fix: [{ acct, iunit }], merge: [{ from, to }] } — fix는 이자 단위(연 y / 월 m)만, merge는 카테고리 합치기
 function applyPlanFile(d) {
   const plan = cleanPlan(d.plan); if (!plan) return toast('예산 설정 파일이 아니에요');
   if (!S || !S.accounts.length) return toast('가계부를 먼저 불러온 뒤 예산을 넣으세요');
   const fix = (Array.isArray(d.fix) ? d.fix : []).filter(x => x && A(x.acct) && (x.iunit === 'y' || x.iunit === 'm') && (A(x.acct).iunit || 'y') !== x.iunit);
+  const mg = (Array.isArray(d.merge) ? d.merge : []).filter(x => x && x.from !== x.to && catOf(x.from) && catOf(x.to) && catOf(x.from).k === catOf(x.to).k), cnt = n => S.tx.filter(t => t.cat === n).length;
   const L = { y: '연', m: '월' };
-  confirmSheet('예산 설정 불러오기', `<b>${mLabel(plan.from)}부터</b> 월 ${fmt(plan.groups.reduce((s, g) => s + gBud(g), 0))}원<br>${plan.groups.map(g => `${esc(g.n)} ${fmt(gBud(g))}원`).join(' · ')}${fix.map(x => `<br><br>${esc(accName(x.acct))} 이자: ${L[A(x.acct).iunit || 'y']} ${+A(x.acct).irate}% → <b>${L[x.iunit]} ${+A(x.acct).irate}%</b><br>자동으로 계산한 이자와 잔액이 다시 계산돼요`).join('')}<br><br>직접 적은 거래는 바뀌지 않아요.`, '적용', () => {
-    commit(() => { S.settings = { ...S.settings, plan, u: now() }; for (const x of fix) { const a = A(x.acct); a.iunit = x.iunit; touch(a); } }); toast('예산을 적용했어요', true);
+  confirmSheet('예산 설정 불러오기', `<b>${mLabel(plan.from)}부터</b> 월 ${fmt(plan.groups.reduce((s, g) => s + gBud(g), 0))}원<br>${plan.groups.map(g => `${esc(g.n)} ${fmt(gBud(g))}원`).join(' · ')}${fix.map(x => `<br><br>${esc(accName(x.acct))} 이자: ${L[A(x.acct).iunit || 'y']} ${+A(x.acct).irate}% → <b>${L[x.iunit]} ${+A(x.acct).irate}%</b><br>자동으로 계산한 이자와 잔액이 다시 계산돼요`).join('')}${mg.length ? `<br><br>카테고리 합치기<br>${mg.map(x => `${esc(x.from)} ${cnt(x.from)}건 → <b>${esc(x.to)}</b>`).join('<br>')}<br>메모가 비어 있으면 원래 이름을 메모로 남겨요` : ''}<br><br>거래의 금액·날짜·계좌는 바뀌지 않아요.`, '적용', () => {
+    commit(() => { S.settings = { ...S.settings, plan, u: now() }; for (const x of fix) { const a = A(x.acct); a.iunit = x.iunit; touch(a); }
+      for (const x of mg) { for (const t of S.tx) if (t.cat === x.from) { t.cat = x.to; if (!t.memo) t.memo = x.from; touch(t); } for (const r of S.rec) if (r.cat === x.from) { r.cat = x.to; touch(r); } removeRec('cats', catOf(x.from).id); } }); toast('예산을 적용했어요', true);
   });
 }
