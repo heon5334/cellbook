@@ -505,4 +505,4 @@ button.lhr>svg{color:var(--muted2)}
 .pr>span:first-child{font-weight:600} .pr>span:last-child{font-weight:700} .pr:active{background:var(--soft2)}
 .pn{font-size:12.5px;color:var(--muted);padding-top:10px;line-height:1.5} .ptb .pn{padding:8px 10px;border-top:1px solid var(--line)} .pn b{color:var(--ink)} .pn b.neg{color:var(--neg)}
 .gl{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px} .gl b{font-size:20px} .gl span{font-size:13px;color:var(--muted)}
-.plsoon{display:flex;align-items:center;width:100%;text-align:left} .plsoon span{flex:1} .plsoon small{display:block;font-size:12.5px;color:var(--muted);margin-top:3px}
+.pn.soon{padding:0 0 10px;margin-top:-6px} .pn.soon+.pg{border-top:0;padding-top:2px}

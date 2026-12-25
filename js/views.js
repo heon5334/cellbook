@@ -89,10 +89,8 @@ function recapCard() {
   const cm = ym(TODAY()), pm = addM(cm, -1);
   if (+TODAY().slice(8) > 10 || U.recapSeen === pm || pm < ym(S.settings.start)) return '';
   const st = mstats(pm); if (!st.inc && !st.exp) return '';
-  const top = Object.entries(st.cats).sort((a, b) => b[1] - a[1])[0];
   return `<div class="card recap"><div class="ct">${mShort(pm)} 결산<button class="x"${at('recapClose', { m: pm })} aria-label="닫기">${ico('close', 16)}</button></div>
     <div class="rk"><div><span>지출</span><b>${man(st.exp)}</b></div><div><span>수입</span><b class="pos">${man(st.inc)}</b></div><div><span>남은 돈</span><b class="${st.net >= 0 ? 'pos' : 'neg'}">${st.net >= 0 ? '+' : '-'}${man(Math.abs(st.net))}</b></div></div>
-    ${top ? `<div class="rs">가장 많이 쓴 곳은 <b>${esc(top[0])}</b> ${man(top[1])}원이에요</div>` : ''}
     ${planOn(pm) ? (() => { const I = planInfo(pm), s = planSum(pm); return `<div class="rs">예산 ${I.rest < 0 ? `<b class="neg">${fmt(-I.rest)}원 초과</b>` : `<b class="pos">${fmt(I.rest)}원 남김</b>`} · 저축 뺀 여윳돈 <b class="${s.free < 0 ? 'neg' : 'pos'}">${sgn(s.free)}원</b></div>`; })() : ''}
     <button class="lnk"${at('recapMore', { m: pm })}>통계에서 자세히</button></div>`;
 }
@@ -103,11 +101,7 @@ function budgetCard() {
     return `<div class="card bud"><div class="ct">카테고리 예산<button class="r lnk"${at('openSet', { v: 'cat' })}>설정</button></div>
       ${rows.map(({ c, v }) => { const p = v / c.b * 100; return `<button class="it"${at('goList', { cat: c.n })}>${ciHTML(c.n, 'exp')}<div><div class="nm">${esc(c.n)}<span class="${p > 100 ? 'neg' : ''}">${man(v)} / ${man(c.b)}</span></div>${pbar(p, p > 100 ? 'over' : p > 85 ? 'warn' : '')}</div></button>`; }).join('')}</div>`;
   }
-  const cs = Object.entries(st.cats).sort((a, b) => b[1] - a[1]).slice(0, 3); if (!cs.length) return '';
-  const mx = cs[0][1];
-  return `<div class="card bud"><div class="ct">많이 쓴 곳<span class="r">이번 달</span></div>
-    ${cs.map(([k, v]) => `<button class="it"${at('goList', { cat: k })}>${ciHTML(k, 'exp')}<div><div class="nm">${esc(k)}<span>${fmt(v)}원</span></div>${pbar(v / mx * 100, 'soft')}</div></button>`).join('')}
-    <button class="lnk"${at('openSet', { v: 'cat' })}>카테고리별 예산 정하기</button></div>`;
+  return '';
 }
 // 홈의 계좌 묶음: 입출금(통장·카드·충전식 중 최근 60일 거래 많은 3개) · 투자(평가금액 큰 3개)
 function homeAccts() {
@@ -129,7 +123,7 @@ function vHome() {
       <button class="c"${at('tab', { v: 'stats' })}><div class="l">${+m.slice(5)}월 지출</div><div class="v">${man(st.exp)}</div></button>
       <button class="c"${at('tab', { v: 'stats' })}><div class="l">${+m.slice(5)}월 수입</div><div class="v pos">${man(st.inc)}</div></button>
       <button class="c"${at('tab', { v: 'assets' })}><div class="l">총자산</div><div class="v">${man(tot)}</div></button></div>`
-    + todoCard() + recapCard() + (PI ? planCard(PI) + goalCard() : planSoon() + budgetCard()) + homeAccts();
+    + (planGet() ? planCard(PI || planInfo(planGet().from)) : '') + todoCard() + recapCard() + (planGet() ? goalCard() : budgetCard()) + homeAccts();
   return { hdr, body, qe: true };
 }
 

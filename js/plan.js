@@ -108,7 +108,7 @@ function planCard(I, page) {
       ${x.g.carry ? `<div class="pn">지난달까지 이월 <b class="${x.carry < 0 ? 'neg' : ''}">${sgn(x.carry)}원</b> · 이번 달 쓸 수 있는 돈 <b>${fmt(x.av)}원</b></div>` : ''}${x.items.some(i => i.buf) ? '<div class="pn">여유의 사용액은 다른 항목이 예산을 넘은 금액이에요</div>' : ''}<div class="pn">항목을 누르면 예산을 바꿀 수 있어요</div></div>` : '';
     return `<button class="pg"${at('planOpen', { k })} aria-expanded="${!!open}"><span class="pg1"><b>${esc(x.g.n)}</b>${lvTag(x.lv)}<span class="pgr">${restT(x.rest)}</span></span>${pbar(x.av > 0 ? x.v / x.av * 100 : x.v ? 100 : 0, x.lv)}<span class="pg2"><span>${fmt(x.v)} / ${fmt(x.av)}원${x.carry ? ` (이월 ${sgn(x.carry)})` : ''}</span><span>${open ? '접기' : '자세히'}</span></span></button>${items}`;
   }).join('');
-  return `<div class="card plan"><div class="ct">${mShort(I.m)} 예산${page ? '' : `<button class="r lnk"${at('planPage')}>예산 화면</button>`}</div>${rows}</div>`;
+  return `<div class="card plan"><div class="ct">${mShort(I.m)} ${page ? '예산' : '남은 예산'}${page ? '' : `<button class="r lnk"${at('planPage')}>예산 화면</button>`}</div>${!page && I.m > ym(TODAY()) ? `<div class="pn soon">${mShort(I.m)} 1일부터 적용돼요</div>` : ''}${rows}</div>`;
 }
 function goalCard() {
   const g = planGet()?.goal, a = g && A(g.acct); if (!a) return '';
@@ -122,10 +122,6 @@ function planSumCard(m) {
     ${I.groups.map(x => kvRow(`${esc(x.g.n)} 예산`, x.rest < 0 ? `${fmt(-x.rest)}원 초과` : `${fmt(x.rest)}원 남음`, x.rest < 0 ? 'neg' : 'pos')).join('')}
     ${kvRow('수입', fmt(s.inc) + '원')}${kvRow('전체 지출', '-' + fmt(s.exp) + '원')}${kvRow('저축 · 비상금 · 투자', (s.save >= 0 ? '-' : '+') + fmt(Math.abs(s.save)) + '원')}
     ${kvRow('여윳돈', sgn(s.free) + '원', s.free < 0 ? 'neg' : 'pos')}<div class="pn">여윳돈 = 수입 − 전체 지출 − 저축</div></div>`;
-}
-function planSoon() { // 시작 전: 홈에 미리 보기 줄
-  const p = planGet(); if (!p || planOn()) return '';
-  return `<button class="card plsoon"${at('planPage')}><span><b>${mLabel(p.from)}부터 새 예산</b><small>월 ${fmt(p.groups.reduce((s, g) => s + gBud(g), 0))}원 · 미리 보기</small></span>${ico('next', 18)}</button>`;
 }
 function vPlan() {
   const back = `<button class="ib"${at('setBack')} aria-label="뒤로">${ico('back', 22)}</button>`, p = planGet();
