@@ -92,7 +92,15 @@ function planSum(m) {
     return { inc: st.inc, exp: st.exp, save, free: st.inc - st.exp - save };
   })();
 }
-const planArch = m => planOn(m) ? { plan: Object.fromEntries(Object.entries(planUse(m).g).map(([k, x]) => [k, x.v])), save: planSum(m).save } : {}; // 월 마감 때 함께 남길 요약
+// 적금·예금 계좌로 옮긴 순금액 (투자·비상금은 빼고)
+function depSum(s, e) {
+  const T = TODAY(), is = id => { const a = A(id); return !!a && isTerm(a); }; let v = 0;
+  for (const r of led()) { if (r.date > e || r.date > T) break; if (r.date < s || r.date < S.settings.start || r.type !== 'move' || r.cur) continue; v += (is(r.to) ? r.amt : 0) - (is(r.acct) ? r.amt : 0); }
+  return Math.max(0, v);
+}
+const depMon = m => archOf(m) ? +archOf(m).dep || 0 : depSum(...mRange(m));
+const planArch = m => ({ dep: depMon(m), ...planArch0(m) });
+const planArch0 = m => planOn(m) ? { plan: Object.fromEntries(Object.entries(planUse(m).g).map(([k, x]) => [k, x.v])), save: planSum(m).save } : {}; // 월 마감 때 함께 남길 요약
 
 /* ---------- 화면 ---------- */
 const lvTag = lv => lv ? `<em class="lv ${lv}">${lv === 'over' ? '초과' : '주의'}</em>` : '';
