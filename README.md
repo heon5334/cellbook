@@ -13,7 +13,7 @@ https://heon5334.github.io/cellbook/ — 아이폰에서 열고 홈 화면에 �
 - `index.html` `app.css` — 앱 화면
 - `js/` — 앱 코드 (순서대로 읽힘)
   - `core.js` 데이터 형식·옮기기·계산 · `ui.js` 화면 틀·아이콘·창 · `views.js` 홈·내역·통계 · `plan.js` 묶음 예산·여가 세부 항목·쇼핑 이월·비상금·월말 요약 · `quick.js` 빠른 입력
-  - `pages.js` 자산·설정 · `acct.js` 계좌 화면 · `extras.js` 확인할 것·잠금·도움말 · `edit.js` 입력 창·버튼 동작 · `data.js` 백업(암호)·가져오기 · `boot.js` 시작
+  - `pages.js` 자산·설정 · `acct.js` 계좌 화면 · `extras.js` 확인할 것·도움말 · `edit.js` 입력 창·버튼 동작 · `data.js` 백업(암호)·가져오기 · `boot.js` 시작
 - `sw.js` `manifest.webmanifest` — 오프라인 실행
 - `sync.js` `config.js` `firestore.rules` `firebase.json` — 로그인 동기화(꺼져 있음)
 - `tests/test.html?m=unit` — 점검 (로컬 서버에서 실행, 실제 데이터와 저장 공간이 분리됨)
