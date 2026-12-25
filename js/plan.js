@@ -99,7 +99,15 @@ function depSum(s, e) {
   return Math.max(0, v);
 }
 const depMon = m => archOf(m) ? +archOf(m).dep || 0 : depSum(...mRange(m));
-const planArch = m => ({ dep: depMon(m), ...planArch0(m) });
+// 비상금에서 꺼내 쓴 순금액 (그 기간에 다시 채운 만큼은 뺌, 채운 게 더 많으면 0)
+const emgId = () => { const g = planGet()?.goal?.acct; return g && A(g) ? g : S.accounts.find(a => /비상금/.test(a.name))?.id || ''; };
+function emgSum(s, e) {
+  const T = TODAY(), id = emgId(); let v = 0; if (!id) return 0;
+  for (const r of led()) { if (r.date > e || r.date > T) break; if (r.date < s || r.date < S.settings.start || r.type !== 'move' || r.cur) continue; v += (r.acct === id ? r.amt : 0) - (r.to === id ? r.amt : 0); }
+  return Math.max(0, v);
+}
+const emgMon = m => archOf(m) ? +archOf(m).emg || 0 : emgSum(...mRange(m));
+const planArch = m => ({ dep: depMon(m), emg: emgMon(m), ...planArch0(m) });
 const planArch0 = m => planOn(m) ? { plan: Object.fromEntries(Object.entries(planUse(m).g).map(([k, x]) => [k, x.v])), save: planSum(m).save } : {}; // 월 마감 때 함께 남길 요약
 
 /* ---------- 화면 ---------- */

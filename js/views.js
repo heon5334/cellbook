@@ -192,20 +192,20 @@ const manS = v => !v ? '0' : `${Math.abs(v) < 1e5 ? Math.round(v / 1e3) / 10 : M
 // 맨 위 카드: 지출 합계 + 달별 지출·수입 막대 (달평균 포함)
 function statCompare(R, st) {
   const T = TODAY(), cm = ym(T), kv = xs => `<div class="kv">${xs.map(([l, v, c]) => `<span>${l} <b class="${c || ''}">${v}</b></span>`).join('')}</div>`, sg = v => (v < 0 ? '-' : '+') + man(Math.abs(v));
-  const lg = '<div class="blg"><span><i class="o"></i>지출</span><span><i class="d"></i>적금</span><span><i class="n"></i>수입</span></div>';
-  const chart = xs => { const mx = Math.max(1, ...xs.flatMap(x => [x.exp + x.dep, x.inc])), h = v => v / mx * 86, seg = (c, v) => v > 0 ? `<i class="${c}" style="height:${h(v)}%">${h(v) >= 15 ? manS(v).replace('만', '') : ''}</i>` : ''; // 칸이 좁으면 숫자를 빼고, 합계는 막대 위에
-    return `<div class="bars two">${xs.map(x => { const tag = x.m ? 'button' : 'div'; return `<${tag} class="bc${x.on ? ' on' : ''}${x.av ? ' avg' : ''}"${x.m ? at('statMon', { m: x.m }) : ''} aria-label="${x.l} 지출 ${fmt(x.exp)}원, 적금 ${fmt(x.dep)}원, 수입 ${fmt(x.inc)}원"><span class="b2"><span class="b3"><em>${manS(x.exp + x.dep)}</em>${seg('d', x.dep)}${seg('o', x.exp)}</span><span class="b3"><em>${manS(x.inc)}</em><i class="n" style="height:${h(x.inc)}%"></i></span></span><span class="bl">${x.l}</span></${tag}>`; }).join('')}</div>${lg}`; };
+  const lg = '<div class="blg"><span><i class="o"></i>지출</span><span><i class="d"></i>적금</span><span><i class="n"></i>수입</span><span><i class="e"></i>비상금에서 꺼냄</span></div>';
+  const chart = xs => { const mx = Math.max(1, ...xs.flatMap(x => [x.exp + x.dep, x.inc + x.emg])), h = v => v / mx * 86, seg = (c, v, two) => v > 0 ? `<i class="${c}" style="height:${h(v)}%">${two && h(v) >= 15 ? manS(v).replace('만', '') : ''}</i>` : ''; // 칸이 좁으면 숫자를 빼고, 합계는 막대 위에
+    return `<div class="bars two">${xs.map(x => { const tag = x.m ? 'button' : 'div'; return `<${tag} class="bc${x.on ? ' on' : ''}${x.av ? ' avg' : ''}"${x.m ? at('statMon', { m: x.m }) : ''} aria-label="${x.l} 지출 ${fmt(x.exp)}원, 적금 ${fmt(x.dep)}원, 수입 ${fmt(x.inc)}원, 비상금에서 꺼냄 ${fmt(x.emg)}원"><span class="b2"><span class="b3"><em>${manS(x.exp + x.dep)}</em>${seg('d', x.dep, x.exp)}${seg('o', x.exp, x.dep)}</span><span class="b3"><em>${manS(x.inc + x.emg)}</em>${seg('e', x.emg, x.inc)}${seg('n', x.inc, x.emg)}</span></span><span class="bl">${x.l}</span></${tag}>`; }).join('')}</div>${lg}`; };
   const card = (l, body) => `<div class="card ssum ssum2"><div class="l">${l} 지출</div><div class="big">${won(st.exp)}</div>${body}</div>`;
   if (!R.m) {
     const n = dayGap(R.s, R.e) + 1, pv = rstats(addD(R.s, -n), addD(R.s, -1));
-    return card('고른 기간', kv([['하루', `${fmt(st.exp / n)}원`], ['수입', man(st.inc)], ['남은 돈', sg(st.net), st.net < 0 ? 'neg' : 'pos']]) + chart([{ l: `앞 ${n}일`, exp: pv.exp, inc: pv.inc, dep: depSum(addD(R.s, -n), addD(R.s, -1)) }, { l: R.l, exp: st.exp, inc: st.inc, dep: depSum(R.s, R.e), on: 1 }]));
+    return card('고른 기간', kv([['하루', `${fmt(st.exp / n)}원`], ['수입', man(st.inc)], ['남은 돈', sg(st.net), st.net < 0 ? 'neg' : 'pos']]) + chart([{ l: `앞 ${n}일`, exp: pv.exp, inc: pv.inc, dep: depSum(addD(R.s, -n), addD(R.s, -1)), emg: emgSum(addD(R.s, -n), addD(R.s, -1)) }, { l: R.l, exp: st.exp, inc: st.inc, dep: depSum(R.s, R.e), emg: emgSum(R.s, R.e), on: 1 }]));
   }
   const pm = addM(R.m, -1), has = m => m >= statMin(), fm = fullMonths(), P = planSum(R.m), av = k => fm.reduce((s, m) => s + mstats(m)[k], 0) / fm.length;
   let cmp = '';
   if (R.m === cm && has(pm)) { const pe = `${pm}-${pad2(Math.min(+T.slice(8), lastDay(pm)))}`, d = st.exp - rstats(mRange(pm)[0], pe).exp; if (pe >= S.settings.start) cmp = `지난달 이맘때보다 <b>${man(Math.abs(d))}원 ${d > 0 ? '더' : '덜'}</b> 썼어요|${d}`; }
   else if (fm.length > 1) { const d = st.exp - av('exp'); cmp = `달평균보다 <b>${man(Math.abs(d))}원 ${d > 0 ? '더' : '덜'}</b> 썼어요|${d}`; }
   const [ct, cd] = cmp.split('|'), end = R.m >= addM(cm, -3) ? cm : R.m, ms = []; for (let i = 3; i >= 0; i--) { const m = addM(end, -i); if (has(m)) ms.push(m); }
-  const xs = ms.map(m => { const x = mstats(m); return { l: mShort(m), m, exp: x.exp, inc: x.inc, dep: depMon(m), on: m === R.m }; }); if (fm.length) xs.push({ l: '달평균', exp: av('exp'), inc: av('inc'), dep: fm.reduce((s, m) => s + depMon(m), 0) / fm.length, av: 1 });
+  const xs = ms.map(m => { const x = mstats(m); return { l: mShort(m), m, exp: x.exp, inc: x.inc, dep: depMon(m), emg: emgMon(m), on: m === R.m }; }); if (fm.length) xs.push({ l: '달평균', exp: av('exp'), inc: av('inc'), dep: fm.reduce((s, m) => s + depMon(m), 0) / fm.length, emg: fm.reduce((s, m) => s + emgMon(m), 0) / fm.length, av: 1 });
   return card(mShort(R.m), kv([['수입', man(P.inc)], ['적금', man(depMon(R.m))], ['여윳돈', sg(P.free), P.free < 0 ? 'neg' : 'pos']]) + (ct ? `<div class="cmp ${+cd > 0 ? 'bad' : 'good'}">${ct}</div>` : '') + chart(xs));
 }
 // 예산 대비 (새 예산 시작 전 달은 새 예산 기준으로 비춰 봄)
