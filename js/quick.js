@@ -2,7 +2,7 @@
 // 빠른 입력: 한 줄 해석, 오타 인식, 계좌 이동
 /* ---------- 빠른 입력 (수식 입력줄 자리) ---------- */
 const QE = { focus: false, acct: null, date: null, ov: {} }; // acct: 입력 기준 계좌(계좌 화면에서), date: 날짜 칩, ov: 미리보기에서 직접 바꾼 값
-const KW = [[/커피|카페|스벅|스타벅스|디저트|빵|케이크|음료/, '커피·디저트'], [/점심|저녁|아침|식당|밥|마트|장보기|편의점|배달|식비|반찬|간식/, '식비·생활'],
+const KW = [[/헬스|약국|병원|의원|치과/, '건강'], [/복권|맥주|소주|술집|^술$|뽑기|피규어|내기|사진/, '여가'], [/이발|미용실|머리/, '식비·생활'], [/커피|카페|스벅|스타벅스|디저트|빵|케이크|음료/, '커피·디저트'], [/점심|저녁|아침|식당|밥|마트|장보기|편의점|배달|식비|반찬|간식/, '식비·생활'],
   [/버스|지하철|택시|기차|ktx|srt|주유|교통|주차/i, '교통'], [/관리비|전기|가스|수도|월세|통신|공과금|인터넷/, '주거·공과금'], [/쿠팡|옷|쇼핑|온라인|다이소/, '쇼핑'],
   [/넷플릭스|유튜브|구독|멜론|icloud|애플뮤직|티빙|웨이브/i, '구독료'], [/영화|공연|여행|게임|여가|노래방|헬스/, '여가'], [/선물|경조사|축의|조의|모임|회비/, '사람'],
   [/월급|급여|보너스|상여/, '월급'], [/캐시백|환급|환불|이자/, '기타수입']];
@@ -111,7 +111,7 @@ function parseQuick(text) {
   const dw = [['그저께', -2], ['그제', -2], ['어제', -1], ['오늘', 0]];
   for (const [w, k] of dw) if (t.includes(' ' + w + ' ')) { o.date = addD(TODAY(), k); o.dateGiven = true; t = t.replace(' ' + w + ' ', ' '); break; }
   const dm = t.match(/\s(\d{1,2})[/.](\d{1,2})\s/);
-  if (dm) { const d = `${TODAY().slice(0, 4)}-${pad2(dm[1])}-${pad2(dm[2])}`; if (isDate(d) && !isNaN(new Date(d))) { o.date = d; o.dateGiven = true; t = t.replace(dm[0], ' '); } }
+  if (dm) { let d = `${TODAY().slice(0, 4)}-${pad2(dm[1])}-${pad2(dm[2])}`; if (d > addD(TODAY(), 60)) d = `${+d.slice(0, 4) - 1}${d.slice(4)}`; /* 1월에 적은 12/31은 작년 */ if (isDate(d) && !isNaN(new Date(d))) { o.date = d; o.dateGiven = true; t = t.replace(dm[0], ' '); } }
   // 외화 금액: 20달러 · $20 · 1만엔 · ¥500 · 12.5usd
   const CW = [[/^(달러|불|usd|\$)$/i, 'USD'], [/^(엔|yen|jpy|¥|￥)$/i, 'JPY'], [/^(유로|eur|€)$/i, 'EUR'], [/^(위안|cny|rmb)$/i, 'CNY'], [/^(파운드|gbp|£)$/i, 'GBP'], [/^(hkd)$/i, 'HKD'], [/^(twd)$/i, 'TWD'], [/^(바트|thb|฿)$/i, 'THB'], [/^(vnd|₫)$/i, 'VND'], [/^(aud)$/i, 'AUD'], [/^(cad)$/i, 'CAD']];
   const curOf = w => { for (const [re, c] of CW) if (re.test(w)) return c; return ''; };
@@ -159,8 +159,9 @@ function parseQuick(text) {
     if (!o.cat && memo) { const g = guessCat(memo, o.type) || (!outW && (inW || inBefore()) ? guessCat(memo, 'in') : ''); if (g) { o.cat = g; if (catOf(g)?.k === 'inc') toIn(); } }
     if (!o.cat && inHint && o.type === 'in') o.cat = guessCat(inHint, 'in');
     if (!o.cat && o.type === 'in' && catOf('기타수입')) o.cat = '기타수입';
-    if (!o.acct && !QE.acct && memo) for (let i = S.tx.length - 1; i >= 0; i--) if (S.tx[i].memo === memo && A(S.tx[i].acct)) { o.acct = S.tx[i].acct; break; } // 같은 메모를 쓴 계좌를 기본으로
+    if (!o.acct && !QE.acct && memo) for (let i = S.tx.length - 1; i >= 0; i--) if (S.tx[i].memo === memo && A(S.tx[i].acct) && !oldTrip(S.tx[i])) { o.acct = S.tx[i].acct; break; } // 같은 메모를 쓴 계좌를 기본으로
     if (o.cat && catOf(o.cat) && catOf(o.cat).k !== kind()) o.cat = '';
+    if (!o.acct && !QE.acct && o.type === 'out' && o.cat) o.acct = acctFor(o.cat); // 처음 쓰는 메모는 그 카테고리에서 자주 쓰는 계좌로
   }
   o.memo = rest.join(' ').slice(0, 60);
   if (o.cur) { // 원화 금액을 함께 적었으면 그게 환산액, 아니면 환율로 계산
@@ -258,7 +259,7 @@ function qeSugg(text) {
   const ql = q.toLowerCase();
   for (let i = S.tx.length - 1; i >= 0 && out.length < 6; i--) {
     const x = S.tx[i], m = x.memo || ''; if (!m || seen.has(m) || m === q || !m.toLowerCase().includes(ql)) continue;
-    seen.add(m); out.push({ l: `${esc(m)}${amtTk ? '' : ` <b>${fmt(x.amt)}</b>`}`, t: `${x.type === 'in' ? '+' : ''}${m} ${amtTk || x.amt}`, c: x.acct, pre: m.toLowerCase().startsWith(ql) });
+    seen.add(m); out.push({ l: `${esc(m)}${amtTk ? '' : ` <b>${fmt(x.amt)}</b>`}`, t: `${m} ${x.type === 'in' && !/^[+＋]/.test(amtTk) ? '+' : ''}${amtTk || x.amt}`, c: x.acct, pre: m.toLowerCase().startsWith(ql) });
   }
   out.sort((a, b) => b.pre - a.pre);
   return chips('예전 기록', out.slice(0, 4));

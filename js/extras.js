@@ -1,9 +1,16 @@
 'use strict';
 // 부가 기능: 카테고리 추정, 백업 알림, 미분류 정리, 잠금, 도움말, 설정 창
 /* ---------- 카테고리 추정 (같은 메모의 예전 기록 → 키워드) ---------- */
+// 지난 여행 때의 기록은 평소 입력의 본보기로 쓰지 않음 (여행 중·직후 3일은 씀)
+const oldTrip = x => /여행/.test(x.cat || '') && dayGap(x.date, TODAY()) > 3;
+// 이 카테고리를 최근 60일 동안 가장 많이 결제한 계좌
+function acctFor(cat) {
+  const from = addD(TODAY(), -60), n = {}; for (const x of S.tx) if (x.type === 'out' && x.cat === cat && x.date >= from && !oldTrip(x) && A(x.acct) && !A(x.acct).hidden) n[x.acct] = (n[x.acct] || 0) + 1;
+  return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || '';
+}
 function guessCat(memo, type) {
   if (!memo || type === 'move') return '';
-  for (let i = S.tx.length - 1; i >= 0; i--) { const x = S.tx[i]; if (x.memo === memo && x.cat && x.type === type) return x.cat; }
+  for (let i = S.tx.length - 1; i >= 0; i--) { const x = S.tx[i]; if (x.memo === memo && x.cat && x.type === type && !oldTrip(x)) return x.cat; }
   const kind = type === 'in' ? 'inc' : 'exp';
   for (const [re, c] of KW) if (re.test(memo) && catOf(c)?.k === kind) return c;
   return '';
@@ -42,8 +49,8 @@ function inbox() {
     const T = TODAY(), st = S.settings.start, from = addD(T, -45), items = [];
     const recent = S.tx.filter(t => t.date >= from && t.date >= st && t.date <= T && +t.amt);
     // 정산·환불: 나눠 낸 지출과 연결
-    for (const t of recent) if (t.type === 'in' && !t.link && !okHas(t, 'link') && SETTLE_RE.test(t.memo || ''))
-      items.push({ ic: 'link', tone: 'blue', t: `‘${esc(t.memo)}’ +${fmt(t.amt)}원`, s: '나눠 낸 지출과 연결하면 통계에 실제로 쓴 돈만 잡혀요', b: [['연결', 'linkOpen', { id: t.id }, 1], ['아니요', 'dismiss', { id: t.id, k: 'link' }]] });
+    for (const t of recent) if (t.type === 'in' && !t.link && !okHas(t, 'link') && SETTLE_RE.test(`${t.memo || ''} ${t.cat || ''}`))
+      items.push({ ic: 'link', tone: 'blue', t: `‘${esc(t.memo || t.cat)}’ +${fmt(t.amt)}원`, s: '나눠 낸 지출과 연결하면 통계에 실제로 쓴 돈만 잡혀요', b: [['연결', 'linkOpen', { id: t.id }, 1], ['아니요', 'dismiss', { id: t.id, k: 'link' }]] });
     // 계좌 이동을 지출·수입으로 적은 것
     const used = new Set(); let nx = 0;
     for (const o of [...recent].reverse()) {
@@ -56,13 +63,13 @@ function inbox() {
         continue;
       }
       const memo = o.memo || '', hit = memo && accts().find(a => a.id !== o.acct && a.type !== 'card' && memo.replace(/\s/g, '').includes(a.name.replace(/\s/g, '')));
-      if (XFER_RE.test(memo) || hit) { nx++; items.push({ ic: 'move', t: `‘${esc(memo)}’ ${fmt(o.amt)}원이 지출로 적혔어요`, s: hit ? `${esc(hit.name)}(으)로 옮긴 돈인가요?` : '내 계좌로 옮긴 돈이면 이동으로 바꾸세요', b: [['이동으로', 'xferFix', { id: o.id, to: hit?.id || '' }, 1], ['지출 맞아요', 'dismiss', { id: o.id, k: 'xfer' }]] }); }
+      if ((XFER_RE.test(memo) && !/복권/.test(memo)) || hit) { nx++; items.push({ ic: 'move', t: `‘${esc(memo)}’ ${fmt(o.amt)}원이 지출로 적혔어요`, s: hit ? `${esc(hit.name)}(으)로 옮긴 돈인가요?` : '내 계좌로 옮긴 돈이면 이동으로 바꾸세요', b: [['이동으로', 'xferFix', { id: o.id, to: hit?.id || '' }, 1], ['지출 맞아요', 'dismiss', { id: o.id, k: 'xfer' }]] }); }
     }
     // 메모와 카테고리가 어긋남 (같은 메모를 같은 카테고리로 두 번 넘게 썼으면 그 사람 방식으로 보고 넘어감)
     let nc = 0; const mc = new Map(); for (const x of S.tx) if (x.memo && x.cat) { const k = x.memo + '|' + x.cat; mc.set(k, (mc.get(k) || 0) + 1); }
     for (const t of [...recent].reverse()) {
       if (nc >= 3) break;
-      if (!t.cat || !t.memo || okHas(t, 'cat') || (t.type !== 'out' && t.type !== 'in')) continue;
+      if (!t.cat || !t.memo || /여행/.test(t.cat) || okHas(t, 'cat') || (t.type !== 'out' && t.type !== 'in')) continue;
       const g = kwCat(t.memo, t.type); if (!g || g === t.cat) continue;
       if ((mc.get(t.memo + '|' + t.cat) || 0) >= 2) continue;
       nc++; items.push({ ic: 'alert', t: `‘${esc(t.memo)}’ 카테고리가 ${esc(t.cat)}이에요`, s: `${esc(g)}이(가) 맞나요?`, b: [[esc(g), 'catFix', { id: t.id, v: g }, 1], ['그대로', 'dismiss', { id: t.id, k: 'cat' }]] });

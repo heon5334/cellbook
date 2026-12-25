@@ -1,6 +1,6 @@
 'use strict';
 // 화면 공통: 테마, 화면 높이, 화면 상태, 아이콘, 아래 창, 알림, 틀(머리·탭)
-const APP_VER = '2026.12.25-1';
+const APP_VER = '2026.12.25-2';
 const THK = KEY + '.theme';
 const themePref = () => { try { return localStorage.getItem(THK) || 'auto'; } catch (e) { return 'auto'; } };
 const darkMQ = matchMedia('(prefers-color-scheme: dark)');
@@ -215,6 +215,7 @@ function render() {
   document.documentElement.classList.remove('start');
   if (U.detail && !A(U.detail)) U.detail = null;
   if (U.acct && !A(U.acct)) U.acct = null;
+  if (LAST_VIEW.startsWith('list|') && U.tab !== 'list') fltOff(); // 내역을 떠나면 검색·필터를 풂
   const b = $('#body'), sc = b ? b.scrollTop : 0, key = U.tab + '|' + (U.detail || '') + '|' + U.setTab;
   QE.acct = null; // 계좌 화면이면 after()에서 그 계좌로
   if (U.fxv && !(U.tab === 'assets' && U.detail === U.fxv)) U.fxv = null;

@@ -53,6 +53,10 @@ async function run() {
     ok(cb.calc('18600÷3') === 6200 && cb.calc('1000+2×3') === 1006 && cb.calc('1÷0') === null && cb.calc('abc') === null, 'calc');
     ok(cb.amtOf('1.5만') === 15000 && cb.amtOf('3천') === 3000 && cb.amtOf('12,000원') === 12000 && cb.amtOf('9000÷3') === 3000 && cb.amtOf('abc') === null, 'amtOf: 만/천/수식');
 
+    // 내역을 떠나면 검색·필터가 풀림
+    { const s0 = demoState(cb); cb.load(s0); A.tab({ v: 'list' }); cb.U.q = '카페'; cb.U.flt = { t: 'out', cats: ['교통'], tag: '' }; cb.render(); A.tab({ v: 'stats' }); A.tab({ v: 'list' });
+      ok(!cb.U.q && cb.U.flt.t === 'all' && !cb.U.flt.cats.length, 'filter: cleared after leaving list');
+      A.goList({ cat: '교통' }); ok(cb.U.flt.cats[0] === '교통', 'filter: kept when opened from stats'); A.tab({ v: 'home' }); }
     // 묶음 예산: 분류 규칙과 형식 검사 (금액은 점검용 예시)
     { const p = cb.cleanPlan({ from: '2027-01', groups: [{ id: 'l', n: '생활', items: [{ n: '평일', b: 100, cats: ['커피·디저트'] }, { n: '여유', b: 50, buf: 1 }] }, { id: 'f', n: '여가', cats: ['여가'], items: [{ n: '모임', b: 10, def: 1 }, { n: '주말', b: 5, wkend: ['커피·디저트'] }, { n: '쿠키', b: 5, kw: ['쿠키'] }] }, { id: 's', n: '쇼핑', b: 20, carry: 1, cats: ['쇼핑'], kw: ['프로틴'] }], outs: [{ n: '복권', kw: ['복권'] }] });
       const q = (date, cat, memo = '', sub) => { const x = cb.planOf({ date, cat, memo, sub, acct: 'z' }, p); return x.out ? 'out:' + x.out : x.g + ':' + x.i; };
@@ -166,7 +170,7 @@ async function run() {
       A.tfCat({ v: '교통' }); set('#sheet-root input[data-f="memo"]', '택시'); set('#sheet-root input[data-f="tags"]', '#출장 회사');
       const n0 = cb.S.tx.length; A.tfSave({}); const t = cb.S.tx[cb.S.tx.length - 1];
       ok(cb.S.tx.length === n0 + 1 && t.amt === 12000 && t.cat === '교통' && t.memo === '택시' && t.tags.join() === '출장,회사', 'tx form: save new');
-      A.tx({ id: t.id }); ok($('#sheet-root .txf') && /기록 수정/.test($('#sheet-root').textContent) && /거래 후/.test($('#sheet-root').textContent) && cb.balAfter(t.id, t.acct) === cb.balAt(t.acct, T), 'tx form: edit opens with balance after (last tx of today = balance today)');
+      A.tx({ id: t.id }); ok($('#sheet-root .txf') && /기록 수정/.test($('#sheet-root').textContent) && /거래 후/.test($('#sheet-root').textContent) && cb.balAfter(t.id, t.acct) === cb.balAt(t.acct, T) - cb.led().slice(cb.led().findIndex(x => x.id === t.id) + 1).filter(x => x.date === T).reduce((s, x) => s + (x.acct === t.acct ? (x.type === 'in' ? x.amt : -x.amt) : x.to === t.acct ? x.amt : 0), 0), 'tx form: edit opens with balance after (last tx of today = balance today)');
       set('#sheet-root input[data-f="tags"]', ''); A.tfSave({}); ok(!('tags' in cb.S.tx.find(x => x.id === t.id)), 'tx form: clearing tags removes field');
       A.tx({ id: 'tx5' }); set('#sheet-root input[data-f="date"]', addD(T, -2)); A.tfDup({}); const dup = cb.S.tx[cb.S.tx.length - 1];
       ok(dup.date === T && dup.memo === '스타벅스' && dup.id !== 'tx5', 'tx form: duplicate to today');

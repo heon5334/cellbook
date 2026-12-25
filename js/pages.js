@@ -87,7 +87,7 @@ function vSet() {
   const bk = bkGet(), every = bk.every ?? 30, pin = pinGet();
   const body = `<div class="sec">예산 · 기록</div><div class="card tight">
       ${srow('chart', '묶음 예산', 'planPage', {}, planGet() ? `${mShort(planGet().from)}부터` : '없음', '생활비·여가·쇼핑으로 나눈 예산')}
-      ${srow('wallet', '한 달 예산', 'setBudget', {}, +S.settings.budget ? `${man(S.settings.budget)}원` : '정하지 않음', '홈에 오늘 쓸 수 있는 돈이 보여요')}
+      ${planGet() ? '' : srow('wallet', '한 달 예산', 'setBudget', {}, +S.settings.budget ? `${man(S.settings.budget)}원` : '정하지 않음', '홈에 오늘 쓸 수 있는 돈이 보여요')}
       ${srow('pie', '카테고리 · 카테고리 예산', 'openSet', { v: 'cat' }, `${S.cats.length}개`)}
       ${srow('sub', '정기 결제 · 이체', 'openSet', { v: 'rec' }, `${S.rec.length}건`)}
       ${srow('bell', '기록 알림', 'remindSet', {}, REM_L(S.settings.remind), '한동안 기록이 없으면 홈에서 알려 줘요')}

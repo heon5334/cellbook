@@ -68,7 +68,7 @@ function heroCard() {
     const pm = addM(m, -1), pe = `${pm}-${pad2(Math.min(day, lastDay(pm)))}`, prev = rstats(mRange(pm)[0], pe).exp, d = b.spent - prev;
     return `<div class="card hero"><div class="l">이번 달 쓴 돈</div><div class="big">${won(b.spent)}</div>
       <div class="meta"><span>${prev || b.spent ? `지난달 이맘때보다 <b class="${d > 0 ? 'neg' : 'pos'}">${man(Math.abs(d))}원 ${d > 0 ? '더' : '덜'}</b> 썼어요` : '아직 기록이 없어요'}</span>
-      <button class="lnk"${at('setBudget')}>예산 정하기</button></div></div>`;
+      ${planGet() ? '' : `<button class="lnk"${at('setBudget')}>예산 정하기</button>`}</div></div>`;
   }
   const over = b.rest < 0;
   return `<div class="card hero"><div class="l">${over ? '예산을 넘었어요' : '오늘 쓸 수 있는 돈'}</div>
@@ -135,6 +135,8 @@ function vHome() {
 
 /* ---------- 내역 ---------- */
 const fltOn = () => U.acct || U.flt.t !== 'all' || U.flt.cats.length || U.flt.tag || U.q;
+// 검색·필터 풀기 (걸려 있었으면 달도 이번 달로)
+function fltOff() { if (!fltOn()) return false; U.flt = { t: 'all', cats: [], tag: '' }; U.acct = null; U.q = ''; U.more = false; U.month = ym(TODAY()); return true; }
 function listRows() {
   const key = 'lr' + JSON.stringify([U.month, U.q, U.acct, U.flt]);
   return MEMO[key] ??= listRows0();

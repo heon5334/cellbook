@@ -55,6 +55,7 @@ window.addEventListener('pageshow', fitHeight);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { LK.hiddenAt = Date.now(); return; }
   fitHeight();
+  if (S && fltOff()) { if ($('#qIn') || $('#sheet-root [data-a="fltReset"]')) closeSheet(); render(); } // 앱 밖에 나갔다 오면 검색·필터를 풂
   const la = lockAfter();
   if (pinGet() && !LK.mode && la !== 'launch' && Date.now() - LK.hiddenAt >= (+la) * 60000) showLock('unlock');
   if (S && U.lastDay !== TODAY()) { U.lastDay = TODAY(); QE.date = null; invalidate(); render(); } // 날이 바뀌면 입력 날짜도 오늘로
